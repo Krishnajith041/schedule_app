@@ -1,16 +1,26 @@
-import { useMemo } from 'react';
-import { CalendarX } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { CalendarX, Trash2, Repeat, AlertTriangle } from 'lucide-react';
 import { useAppContext } from '../state/AppContext';
+import { useAuth } from '../state/AuthContext';
 import { GlassCard } from '../components/GlassCard';
 import { EventCard } from '../components/EventCard';
 import { formatINR } from '../lib/currency';
 import { calcLineCost } from '../lib/cost';
 import { formatDisplayDate } from '../lib/dates';
 import { getFutureOccurrences } from '../lib/recurrence';
+import {
+  deleteEventFromCloud,
+} from '../lib/cloudSync';
 import type { CateringEvent } from '../types';
 
 export function UpcomingEventsPage() {
-  const { state } = useAppContext();
+  const { state, dispatch, cloudConfig, syncNow } = useAppContext();
+  const { user } = useAuth();
+
+  const isAdmin = user?.role === 'admin';
+
+  // Which event is pending delete confirmation
+  const [deleteConfirm, setDeleteConfirm] = useState<CateringEvent | null>(null);
 
   // Expand all events (including recurrences) into a flat list of { date, event }
   const allOccurrences = useMemo(() => {
@@ -48,6 +58,19 @@ export function UpcomingEventsPage() {
         return s + calcLineCost(fi.pricePerUnit, fi.defaultQuantity, ei.quantity);
       }, 0)
     , 0);
+  }
+
+  async function handleDeleteEvent(scope: 'this' | 'all') {
+    if (!deleteConfirm) return;
+    const idToDelete = deleteConfirm.id;
+    if (scope === 'all' || !deleteConfirm.recurrence) {
+      dispatch({ type: 'DELETE_EVENT_SERIES', payload: { id: idToDelete } });
+    } else {
+      dispatch({ type: 'DELETE_EVENT', payload: { id: idToDelete } });
+    }
+    setDeleteConfirm(null);
+    await deleteEventFromCloud(idToDelete, cloudConfig, user?.username);
+    syncNow();
   }
 
   return (
@@ -93,14 +116,90 @@ export function UpcomingEventsPage() {
                       occurrenceDate={date}
                       foodItems={state.foodItems}
                       onEdit={() => {}}
-                      onDelete={() => {}}
-                      readOnly={true}
+                      onDelete={() => setDeleteConfirm(event)}
+                      readOnly={!isAdmin}
                     />
                   ))}
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* ── Delete Confirmation Modal ── */}
+      {deleteConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="del-upcoming-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+        >
+          <div className="glass-card max-w-sm w-full p-6 border border-white/20 shadow-2xl animate-fade-in-up text-center">
+            {/* Warning icon */}
+            <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/30 mx-auto mb-4 flex items-center justify-center shadow-lg shadow-red-500/20">
+              <Trash2 size={28} className="text-red-400" />
+            </div>
+
+            <h3 id="del-upcoming-title" className="text-lg font-bold text-white font-display">
+              Delete Event
+            </h3>
+            <p className="text-sm text-white/70 mt-2 mb-5 leading-relaxed">
+              Are you sure you want to delete{' '}
+              <strong className="text-white">{deleteConfirm.title}</strong>?
+            </p>
+
+            {deleteConfirm.recurrence ? (
+              /* Recurring event — ask scope */
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center gap-1.5 justify-center text-pink-400 text-xs mb-1">
+                  <Repeat size={12} />
+                  <span>This is a recurring event</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteEvent('this')}
+                  className="w-full py-2.5 px-4 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 text-sm font-semibold text-orange-300 border border-orange-500/30 cursor-pointer transition-all"
+                >
+                  Delete This Occurrence Only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteEvent('all')}
+                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-sm font-semibold text-white border border-red-400/30 cursor-pointer transition-all flex items-center justify-center gap-1.5"
+                >
+                  <AlertTriangle size={14} />
+                  Delete Entire Series
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirm(null)}
+                  className="w-full py-2 px-4 rounded-xl bg-white/10 hover:bg-white/15 text-sm font-semibold text-white/70 border border-white/15 cursor-pointer transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              /* Single event */
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirm(null)}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold text-white border border-white/15 cursor-pointer transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteEvent('all')}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-sm font-semibold text-white border border-red-400/30 cursor-pointer transition-all flex items-center justify-center gap-1.5"
+                >
+                  <Trash2 size={14} />
+                  Delete
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
