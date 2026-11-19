@@ -46,6 +46,17 @@ export function reducer(state: AppState, action: AppAction): AppState {
         foodItems: state.foodItems.filter(fi => fi.id !== action.payload.id),
       };
 
+    case 'REORDER_FOOD_ITEMS': {
+      const { categoryId, orderedIds } = action.payload;
+      // Build a position map for this category
+      const posMap = new Map(orderedIds.map((id, i) => [id, i]));
+      // Items not in this category stay untouched; items in category get new order
+      const others = state.foodItems.filter(fi => fi.categoryId !== categoryId);
+      const catItems = state.foodItems.filter(fi => fi.categoryId === categoryId);
+      catItems.sort((a, b) => (posMap.get(a.id) ?? 0) - (posMap.get(b.id) ?? 0));
+      return { ...state, foodItems: [...catItems, ...others] };
+    }
+
     // ── Events ───────────────────────────────────────────────────────────────
     case 'ADD_EVENT':
       return { ...state, events: [action.payload, ...state.events] };

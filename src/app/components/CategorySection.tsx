@@ -1,10 +1,13 @@
-import { useState } from 'react';
-import { ChevronDown, ChevronUp, Pencil, Trash2, Plus } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { ChevronDown, ChevronUp, Pencil, Trash2, Plus, GripVertical } from 'lucide-react';
 import { GlassCard } from './GlassCard';
 import { Button3D } from './Button3D';
 import { FoodItemForm } from './FoodItemForm';
 import { formatINR } from '../lib/currency';
 import type { FoodCategory, FoodItem } from '../types';
+
+const VISIBLE_ITEMS = 5;
+const ITEM_HEIGHT_PX = 56; // approx height per item row
 
 interface CategorySectionProps {
   category: FoodCategory;
@@ -15,6 +18,7 @@ interface CategorySectionProps {
   onAddItem:        (data: Omit<FoodItem, 'id' | 'createdAt'>) => void;
   onEditItem:       (item: FoodItem) => void;
   onDeleteItem:     (id: string) => void;
+  onReorderItems:   (categoryId: string, orderedIds: string[]) => void;
   readOnly?: boolean;
 }
 
@@ -27,11 +31,18 @@ export function CategorySection({
   onAddItem,
   onEditItem,
   onDeleteItem,
+  onReorderItems,
   readOnly = false,
 }: CategorySectionProps) {
   const [expanded, setExpanded]       = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingItem, setEditingItem] = useState<FoodItem | null>(null);
+
+  // Drag & drop state
+  const dragIndex   = useRef<number | null>(null);
+  const dragOverIdx = useRef<number | null>(null);
+  const [dragging,  setDragging]  = useState<number | null>(null);
+  const [dragOver,  setDragOver]  = useState<number | null>(null);
 
   function handleAddItem(data: Omit<FoodItem, 'id' | 'createdAt'>) {
     onAddItem(data);
@@ -42,6 +53,32 @@ export function CategorySection({
     if (!editingItem) return;
     onEditItem({ ...editingItem, ...data });
     setEditingItem(null);
+  }
+
+  // ── Drag handlers ──────────────────────────────────────────────────────────
+  function onDragStart(index: number) {
+    dragIndex.current = index;
+    setDragging(index);
+  }
+
+  function onDragEnter(index: number) {
+    dragOverIdx.current = index;
+    setDragOver(index);
+  }
+
+  function onDragEnd() {
+    const from = dragIndex.current;
+    const to   = dragOverIdx.current;
+    if (from !== null && to !== null && from !== to) {
+      const reordered = [...items];
+      const [moved] = reordered.splice(from, 1);
+      reordered.splice(to, 0, moved);
+      onReorderItems(category.id, reordered.map(i => i.id));
+    }
+    dragIndex.current   = null;
+    dragOverIdx.current = null;
+    setDragging(null);
+    setDragOver(null);
   }
 
   return (
@@ -87,63 +124,106 @@ export function CategorySection({
 
       {expanded && (
         <div className="border-t border-white/8">
-          {/* Items list */}
+          {/* Scrollable items container — fixed height for 5 items */}
+          {items.length > 0 && (
+            <div
+              style={{
+                maxHeight: `${VISIBLE_ITEMS * ITEM_HEIGHT_PX}px`,
+                overflowY: items.length > VISIBLE_ITEMS ? 'auto' : 'visible',
+              }}
+              className="overflow-x-hidden"
+            >
+              {items.map((item, index) => (
+                <div key={item.id}>
+                  {!readOnly && editingItem?.id === item.id ? (
+                    <div className="p-4 border-b border-white/8">
+                      <FoodItemForm
+                        initialValues={item}
+                        categories={allCategories}
+                        onSave={handleEditItem}
+                        onCancel={() => setEditingItem(null)}
+                        isEditing
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className={[
+                        'flex items-center gap-2 px-3 py-3 border-b border-white/5 last:border-0 transition-all duration-150',
+                        dragging === index ? 'opacity-40 scale-[0.98] bg-violet-500/10' : '',
+                        dragOver === index && dragging !== index
+                          ? 'bg-violet-500/15 border-t-2 border-violet-400'
+                          : '',
+                      ].join(' ')}
+                      draggable={!readOnly}
+                      onDragStart={() => !readOnly && onDragStart(index)}
+                      onDragEnter={() => !readOnly && onDragEnter(index)}
+                      onDragEnd={() => !readOnly && onDragEnd()}
+                      onDragOver={e => e.preventDefault()}
+                    >
+                      {/* Drag handle (admin only) */}
+                      {!readOnly && (
+                        <div
+                          className="cursor-grab active:cursor-grabbing text-white/20 hover:text-white/50 transition-colors flex-shrink-0 touch-none"
+                          aria-hidden="true"
+                        >
+                          <GripVertical size={15} />
+                        </div>
+                      )}
+
+                      {/* Item info */}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-white/90 truncate">{item.name}</p>
+                        <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                          <span className="text-xs text-violet-300 font-semibold">
+                            {formatINR(item.pricePerUnit)}
+                          </span>
+                          {item.defaultQuantity > 1 && (
+                            <span className="text-xs text-white/40">
+                              for {item.defaultQuantity} units
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Edit / Delete (admin only) */}
+                      {!readOnly && (
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <button
+                            onClick={() => setEditingItem(item)}
+                            className="btn-3d btn-icon btn-secondary flex-shrink-0"
+                            aria-label={`Edit ${item.name}`}
+                            style={{ minWidth: 32, minHeight: 32, padding: '5px' }}
+                          >
+                            <Pencil size={12} />
+                          </button>
+                          <button
+                            onClick={() => onDeleteItem(item.id)}
+                            className="btn-3d btn-icon btn-danger flex-shrink-0"
+                            aria-label={`Delete ${item.name}`}
+                            style={{ minWidth: 32, minHeight: 32, padding: '5px' }}
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Empty state */}
           {items.length === 0 && !showAddForm && (
             <p className="text-white/30 text-sm text-center py-4">No items yet</p>
           )}
 
-          {items.map(item => (
-            <div key={item.id}>
-              {!readOnly && editingItem?.id === item.id ? (
-                <div className="p-4 border-b border-white/8">
-                  <FoodItemForm
-                    initialValues={item}
-                    categories={allCategories}
-                    onSave={handleEditItem}
-                    onCancel={() => setEditingItem(null)}
-                    isEditing
-                  />
-                </div>
-              ) : (
-                <div className="flex items-center gap-3 px-4 py-3 border-b border-white/5 last:border-0">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-white/90 truncate">{item.name}</p>
-                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                      <span className="text-xs text-violet-300 font-semibold">
-                        {formatINR(item.pricePerUnit)}
-                      </span>
-                      {item.defaultQuantity > 1 && (
-                        <span className="text-xs text-white/40">
-                          for {item.defaultQuantity} units
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {!readOnly && (
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      <button
-                        onClick={() => setEditingItem(item)}
-                        className="btn-3d btn-icon btn-secondary flex-shrink-0"
-                        aria-label={`Edit ${item.name}`}
-                        style={{ minWidth: 34, minHeight: 34, padding: '6px' }}
-                      >
-                        <Pencil size={13} />
-                      </button>
-                      <button
-                        onClick={() => onDeleteItem(item.id)}
-                        className="btn-3d btn-icon btn-danger flex-shrink-0"
-                        aria-label={`Delete ${item.name}`}
-                        style={{ minWidth: 34, minHeight: 34, padding: '6px' }}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )}
+          {/* Admin hint when items > 5 */}
+          {items.length > VISIBLE_ITEMS && (
+            <div className="text-center text-xs text-white/30 py-1 border-t border-white/5">
+              Scroll to see all {items.length} items
             </div>
-          ))}
+          )}
 
           {/* Add item form or button (Admin only) */}
           {!readOnly && (

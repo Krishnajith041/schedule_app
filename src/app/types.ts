@@ -79,9 +79,10 @@ export type AppAction =
   | { type: 'UPDATE_CATEGORY'; payload: FoodCategory }
   | { type: 'DELETE_CATEGORY'; payload: { id: string } }
   // Food Items
-  | { type: 'ADD_FOOD_ITEM';    payload: FoodItem }
-  | { type: 'UPDATE_FOOD_ITEM'; payload: FoodItem }
-  | { type: 'DELETE_FOOD_ITEM'; payload: { id: string } }
+  | { type: 'ADD_FOOD_ITEM';     payload: FoodItem }
+  | { type: 'UPDATE_FOOD_ITEM';  payload: FoodItem }
+  | { type: 'DELETE_FOOD_ITEM';  payload: { id: string } }
+  | { type: 'REORDER_FOOD_ITEMS'; payload: { categoryId: string; orderedIds: string[] } }
   // Events
   | { type: 'ADD_EVENT';              payload: CateringEvent }
   | { type: 'UPDATE_EVENT';           payload: CateringEvent }

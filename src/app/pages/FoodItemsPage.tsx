@@ -108,6 +108,17 @@ export function FoodItemsPage() {
     setConfirmDelete({ type: 'item', id });
   }
 
+  function handleReorderItems(categoryId: string, orderedIds: string[]) {
+    if (!isAdmin) return;
+    dispatch({ type: 'REORDER_FOOD_ITEMS', payload: { categoryId, orderedIds } });
+    // Sync updated order to cloud
+    const reordered = orderedIds
+      .map(id => state.foodItems.find(fi => fi.id === id))
+      .filter(Boolean) as typeof state.foodItems;
+    const others = state.foodItems.filter(fi => fi.categoryId !== categoryId);
+    syncMenuToCloud(state.categories, [...reordered, ...others]);
+  }
+
   function confirmDeleteAction() {
     if (!isAdmin || !confirmDelete) return;
 
@@ -209,6 +220,7 @@ export function FoodItemsPage() {
               onAddItem={handleAddItem}
               onEditItem={handleEditItem}
               onDeleteItem={handleDeleteItem}
+              onReorderItems={handleReorderItems}
               readOnly={!isAdmin}
             />
           ))
