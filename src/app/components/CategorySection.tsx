@@ -20,6 +20,7 @@ interface CategorySectionProps {
   onDeleteItem:     (id: string) => void;
   onReorderItems:   (categoryId: string, orderedIds: string[]) => void;
   readOnly?: boolean;
+  isFiltered?: boolean;
 }
 
 export function CategorySection({
@@ -33,8 +34,16 @@ export function CategorySection({
   onDeleteItem,
   onReorderItems,
   readOnly = false,
+  isFiltered = false,
 }: CategorySectionProps) {
   const [expanded, setExpanded]       = useState(true);
+  const [prevIsFiltered, setPrevIsFiltered] = useState(isFiltered);
+  if (isFiltered !== prevIsFiltered) {
+    setPrevIsFiltered(isFiltered);
+    if (isFiltered) {
+      setExpanded(true);
+    }
+  }
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingItem, setEditingItem] = useState<FoodItem | null>(null);
 
@@ -69,7 +78,7 @@ export function CategorySection({
   function onDragEnd() {
     const from = dragIndex.current;
     const to   = dragOverIdx.current;
-    if (from !== null && to !== null && from !== to) {
+    if (!isFiltered && from !== null && to !== null && from !== to) {
       const reordered = [...items];
       const [moved] = reordered.splice(from, 1);
       reordered.splice(to, 0, moved);
@@ -154,14 +163,14 @@ export function CategorySection({
                           ? 'bg-violet-500/15 border-t-2 border-violet-400'
                           : '',
                       ].join(' ')}
-                      draggable={!readOnly}
-                      onDragStart={() => !readOnly && onDragStart(index)}
-                      onDragEnter={() => !readOnly && onDragEnter(index)}
-                      onDragEnd={() => !readOnly && onDragEnd()}
+                      draggable={!readOnly && !isFiltered}
+                      onDragStart={() => !readOnly && !isFiltered && onDragStart(index)}
+                      onDragEnter={() => !readOnly && !isFiltered && onDragEnter(index)}
+                      onDragEnd={() => !readOnly && !isFiltered && onDragEnd()}
                       onDragOver={e => e.preventDefault()}
                     >
-                      {/* Drag handle (admin only) */}
-                      {!readOnly && (
+                      {/* Drag handle (admin only, disabled while filtering) */}
+                      {!readOnly && !isFiltered && (
                         <div
                           className="cursor-grab active:cursor-grabbing text-white/20 hover:text-white/50 transition-colors flex-shrink-0 touch-none"
                           aria-hidden="true"

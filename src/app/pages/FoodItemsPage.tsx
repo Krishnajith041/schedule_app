@@ -1,6 +1,6 @@
-import { useState, useId } from 'react';
+import { useState, useId, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, X, Check, Lock } from 'lucide-react';
+import { Plus, X, Check, Lock, Search } from 'lucide-react';
 import { useAppContext } from '../state/AppContext';
 import { useAuth } from '../state/AuthContext';
 import { CategorySection } from '../components/CategorySection';
@@ -20,6 +20,11 @@ export function FoodItemsPage() {
 
   const isAdmin = user?.role === 'admin';
 
+  // Search state
+  const [showSearch,  setShowSearch]  = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
   // New category form state
   const [showCatForm,   setShowCatForm]   = useState(false);
   const [newCatName,    setNewCatName]    = useState('');
@@ -31,6 +36,20 @@ export function FoodItemsPage() {
 
   // Confirm delete
   const [confirmDelete, setConfirmDelete] = useState<{ type: 'cat' | 'item'; id: string } | null>(null);
+
+  function handleToggleSearch() {
+    if (showSearch) {
+      setShowSearch(false);
+      setSearchQuery('');
+    } else {
+      setShowSearch(true);
+    }
+  }
+
+  function handleCloseSearch() {
+    setShowSearch(false);
+    setSearchQuery('');
+  }
 
   async function syncMenuToCloud(categories: FoodCategory[], foodItems: FoodItem[]) {
     if (cloudConfig.enabled && cloudConfig.firebaseUrl) {
@@ -137,41 +156,133 @@ export function FoodItemsPage() {
     setConfirmDelete(null);
   }
 
-  // Group items by category, sorted: newest category first (state already sorted)
-  const categoryItems = (catId: string) =>
-    state.foodItems.filter(fi => fi.categoryId === catId);
+  // Group items by category and filter by search query when active
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const isSearching = trimmedQuery.length > 0;
+
+  const visibleSections = useMemo(() => {
+    const itemsByCategory = new Map<string, FoodItem[]>();
+    for (const fi of state.foodItems) {
+      const list = itemsByCategory.get(fi.categoryId);
+      if (list) list.push(fi);
+      else itemsByCategory.set(fi.categoryId, [fi]);
+    }
+
+    return state.categories.flatMap(cat => {
+      const catItems = itemsByCategory.get(cat.id) ?? [];
+      if (!isSearching) {
+        return [{ category: cat, items: catItems }];
+      }
+      const matchingItems = catItems.filter(fi =>
+        fi.name.toLowerCase().includes(trimmedQuery)
+      );
+      if (matchingItems.length > 0) {
+        return [{ category: cat, items: matchingItems }];
+      }
+      if (cat.name.toLowerCase().includes(trimmedQuery)) {
+        return [{ category: cat, items: catItems }];
+      }
+      return [];
+    });
+  }, [state.categories, state.foodItems, isSearching, trimmedQuery]);
+
+  const visibleItemCount = useMemo(
+    () => visibleSections.reduce((sum, section) => sum + section.items.length, 0),
+    [visibleSections]
+  );
 
   return (
     <div className="page-content px-4 pt-6 pb-24">
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div>
+      <div className="flex items-center justify-between gap-3 mb-6">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1 className="font-display text-2xl font-bold text-white">Food Menu</h1>
             {!isAdmin && (
-              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white/50 border border-white/10 flex items-center gap-1">
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-white/50 border border-white/10 flex items-center gap-1 flex-shrink-0">
                 <Lock size={10} /> Read Only
               </span>
             )}
           </div>
           <p className="text-sm text-white/50 mt-0.5">
-            {state.foodItems.length} items · {state.categories.length} categories
+            {isSearching
+              ? `${visibleItemCount} of ${state.foodItems.length} items · ${visibleSections.length} ${visibleSections.length === 1 ? 'category' : 'categories'}`
+              : `${state.foodItems.length} items · ${state.categories.length} categories`}
           </p>
         </div>
 
-        {/* Add category button: only for Admin */}
-        {isAdmin && (
+        {/* Header actions: Search button (to the left of Add button) + Add category button */}
+        <div className="flex items-center gap-2 flex-shrink-0">
           <Button3D
-            variant="primary"
-            onClick={() => setShowCatForm(true)}
-            className="btn-icon"
-            aria-label="Add category"
-            title="Add new category"
+            variant="secondary"
+            onClick={handleToggleSearch}
+            className={`btn-icon ${showSearch ? '!border-violet-400/60 !bg-violet-500/25 !text-violet-200' : ''}`}
+            aria-label="Search food menu"
+            aria-expanded={showSearch}
+            title="Search food menu"
           >
-            <Plus size={20} />
+            <Search size={20} />
           </Button3D>
-        )}
+
+          {/* Add category button: only for Admin */}
+          {isAdmin && (
+            <Button3D
+              variant="primary"
+              onClick={() => setShowCatForm(true)}
+              className="btn-icon"
+              aria-label="Add category"
+              title="Add new category"
+            >
+              <Plus size={20} />
+            </Button3D>
+          )}
+        </div>
       </div>
+
+      {/* Expandable search bar */}
+      {showSearch && (
+        <div className="mb-4 animate-fade-in-up">
+          <div className="relative">
+            <Search
+              size={16}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none"
+            />
+            <input
+              ref={searchInputRef}
+              id={`${uid}-search`}
+              type="text"
+              className="glass-input"
+              style={{ paddingLeft: '2.5rem', paddingRight: '2.5rem' }}
+              placeholder="Search food items or categories…"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Escape') {
+                  handleCloseSearch();
+                }
+              }}
+              autoFocus
+              aria-label="Search food items or categories"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (searchQuery) {
+                  setSearchQuery('');
+                  searchInputRef.current?.focus();
+                } else {
+                  handleCloseSearch();
+                }
+              }}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              aria-label={searchQuery ? 'Clear search' : 'Close search'}
+              title={searchQuery ? 'Clear search' : 'Close search'}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Add category form (Admin only) */}
       {isAdmin && showCatForm && (
@@ -208,12 +319,29 @@ export function FoodItemsPage() {
           <GlassCard className="p-8 text-center">
             <p className="text-white/40 text-sm">No categories yet.</p>
           </GlassCard>
+        ) : isSearching && visibleSections.length === 0 ? (
+          <GlassCard className="p-8 text-center animate-fade-in-up">
+            <Search size={28} className="text-white/20 mx-auto mb-2.5" />
+            <p className="text-white/50 text-sm">
+              No food items or categories match &ldquo;{searchQuery.trim()}&rdquo;
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                searchInputRef.current?.focus();
+              }}
+              className="text-violet-400 hover:text-violet-300 text-xs mt-2.5 underline underline-offset-2 cursor-pointer"
+            >
+              Clear search
+            </button>
+          </GlassCard>
         ) : (
-          state.categories.map(cat => (
+          visibleSections.map(({ category: cat, items }) => (
             <CategorySection
               key={cat.id}
               category={cat}
-              items={categoryItems(cat.id)}
+              items={items}
               allCategories={state.categories}
               onEditCategory={handleEditCategory}
               onDeleteCategory={handleDeleteCategory}
@@ -222,6 +350,7 @@ export function FoodItemsPage() {
               onDeleteItem={handleDeleteItem}
               onReorderItems={handleReorderItems}
               readOnly={!isAdmin}
+              isFiltered={isSearching}
             />
           ))
         )}
