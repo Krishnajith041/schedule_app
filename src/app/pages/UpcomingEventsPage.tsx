@@ -85,17 +85,17 @@ export function UpcomingEventsPage() {
       </div>
 
       {grouped.length === 0 ? (
-        <GlassCard className="p-10 text-center animate-fade-in-up">
-          <CalendarX size={36} className="text-white/20 mx-auto mb-3" />
-          <p className="text-white/40 text-sm">No upcoming events</p>
-          <p className="text-white/25 text-xs mt-1">Add events on the Schedule tab</p>
+        <GlassCard className="p-10 text-center">
+          <CalendarX size={36} className="text-white/25 mx-auto mb-3" />
+          <p className="text-white/55 text-sm">No upcoming events</p>
+          <p className="text-white/45 text-xs mt-1">Add events on the Schedule tab</p>
         </GlassCard>
       ) : (
         <div className="flex flex-col gap-6">
           {grouped.map(([date, occs]) => {
             const total = dayTotal(occs);
             return (
-              <div key={date} className="animate-fade-in-up">
+              <div key={date}>
                 {/* Date header */}
                 <div className="flex items-center justify-between mb-2 px-1">
                   <h2 className="font-display font-bold text-white/80 text-sm">
@@ -133,12 +133,12 @@ export function UpcomingEventsPage() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="del-upcoming-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-fade-in"
         >
-          <div className="glass-card max-w-sm w-full p-6 border border-white/20 shadow-2xl animate-fade-in-up text-center">
+          <div className="glass-card max-w-sm w-full p-6 border border-white/15 shadow-xl animate-fade-in-up text-center">
             {/* Warning icon */}
-            <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/30 mx-auto mb-4 flex items-center justify-center shadow-lg shadow-red-500/20">
-              <Trash2 size={28} className="text-red-400" />
+            <div className="w-12 h-12 rounded-xl bg-red-500/15 border border-red-500/25 mx-auto mb-4 flex items-center justify-center">
+              <Trash2 size={24} className="text-red-400" />
             </div>
 
             <h3 id="del-upcoming-title" className="text-lg font-bold text-white font-display">
@@ -150,7 +150,7 @@ export function UpcomingEventsPage() {
             </p>
 
             {deleteConfirm.recurrence ? (
-              /* Recurring event — ask scope */
+              /* Recurring event - ask scope */
               <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-1.5 justify-center text-pink-400 text-xs mb-1">
                   <Repeat size={12} />
@@ -166,7 +166,7 @@ export function UpcomingEventsPage() {
                 <button
                   type="button"
                   onClick={() => handleDeleteEvent('all')}
-                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-sm font-semibold text-white border border-red-400/30 cursor-pointer transition-all flex items-center justify-center gap-1.5"
+                  className="w-full py-2.5 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-sm font-semibold text-white border border-red-500/40 cursor-pointer transition-colors flex items-center justify-center gap-1.5"
                 >
                   <AlertTriangle size={14} />
                   Delete Entire Series
@@ -192,7 +192,7 @@ export function UpcomingEventsPage() {
                 <button
                   type="button"
                   onClick={() => handleDeleteEvent('all')}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-sm font-semibold text-white border border-red-400/30 cursor-pointer transition-all flex items-center justify-center gap-1.5"
+                  className="flex-1 py-2.5 px-4 rounded-lg bg-red-600 hover:bg-red-700 text-sm font-semibold text-white border border-red-500/40 cursor-pointer transition-colors flex items-center justify-center gap-1.5"
                 >
                   <Trash2 size={14} />
                   Delete

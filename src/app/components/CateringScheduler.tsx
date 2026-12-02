@@ -117,7 +117,7 @@ export function CateringScheduler({ events, selectedDate, onSelectDate }: Cateri
       {/* Day name headers */}
       <div className="grid grid-cols-7 mb-1">
         {DAY_NAMES.map(d => (
-          <div key={d} className="text-center text-xs font-medium text-white/30 py-1">
+          <div key={d} className="text-center text-xs font-medium text-white/50 py-1">
             {d}
           </div>
         ))}

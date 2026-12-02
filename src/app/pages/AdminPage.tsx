@@ -205,7 +205,7 @@ export function AdminPage() {
             <h1 className="font-display text-2xl font-bold text-white">Staff & Permissions</h1>
           </div>
           <p className="text-sm text-white/50 mt-1">
-            Manage who can access the MH CATERING &amp; EVENTS portal and their permission levels
+            Manage team access and permission levels for MH Catering.
           </p>
         </div>
 
@@ -226,7 +226,7 @@ export function AdminPage() {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             {isLive ? (
-              <Cloud size={18} className="text-emerald-400 animate-pulse" />
+              <Cloud size={18} className="text-emerald-400" />
             ) : (
               <CloudOff size={18} className="text-red-400" />
             )}
@@ -248,7 +248,7 @@ export function AdminPage() {
               <p className="text-xs text-white/50 mt-0.5">
                 {isLive
                   ? `Synced with Firebase · ${lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : 'Active'}`
-                  : 'Enter your Firebase Realtime Database URL below to activate live sync across all devices.'}
+                  : 'Enter your Firebase Realtime Database URL below to sync across devices.'}
               </p>
             </div>
           </div>
@@ -260,7 +260,7 @@ export function AdminPage() {
               className="btn-3d btn-primary text-xs flex items-center gap-1.5 px-3 py-1.5 cursor-pointer flex-shrink-0"
             >
               {copiedLink ? <Check size={13} className="text-emerald-300" /> : <Copy size={13} />}
-              <span>{copiedLink ? 'Link Copied!' : 'Copy Staff Invite Link'}</span>
+              <span>{copiedLink ? 'Link Copied' : 'Copy Invite Link'}</span>
             </button>
           )}
         </div>
@@ -269,19 +269,19 @@ export function AdminPage() {
           <div className="p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 animate-fade-in flex items-center gap-2">
             <CheckCircle2 size={15} className="text-emerald-400 flex-shrink-0" />
             <span>
-              Copied! Send this link to staff on mobile or laptop. Opening it will instantly switch their app from
-              &apos;Offline&apos; to &apos;Live&apos;!
+              Link copied. Share it with team members to connect their device automatically.
             </span>
           </div>
         )}
 
         {/* Firebase URL Input */}
         <div className="pt-1">
-          <label className="text-[11px] font-semibold uppercase tracking-wider text-white/60 block mb-1">
+          <label htmlFor="admin-firebase-url" className="text-[11px] font-semibold uppercase tracking-wider text-white/65 block mb-1">
             Firebase Realtime Database URL
           </label>
           <div className="flex gap-2">
             <input
+              id="admin-firebase-url"
               type="url"
               value={firebaseUrlInput}
               onChange={(e) => setFirebaseUrlInput(e.target.value)}
@@ -317,13 +317,13 @@ export function AdminPage() {
                 className="text-xs text-violet-300 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <HelpCircle size={13} />
-                <span>{showHelp ? 'Hide setup instructions' : 'Free 1-Minute Setup Guide (No credit card required)'}</span>
+                <span>{showHelp ? 'Hide setup instructions' : 'Setup instructions'}</span>
               </button>
               {showHelp && (
                 <div className="mt-2.5 p-3.5 rounded-xl bg-violet-950/60 border border-violet-400/20 text-xs text-white/80 space-y-2 animate-fade-in">
                   <p className="font-semibold text-white flex items-center gap-1.5">
                     <Radio size={14} className="text-pink-400" />
-                    How to get your free database in 60 seconds:
+                    Setting up Firebase Realtime Database:
                   </p>
                   <ol className="list-decimal list-inside space-y-1.5 text-white/70">
                     <li>
@@ -336,15 +336,15 @@ export function AdminPage() {
                       >
                         console.firebase.google.com
                       </a>{' '}
-                      (Sign in with your Google account).
+                      and sign in with your Google account.
                     </li>
-                    <li>Click <strong>Add Project</strong> (name it anything, e.g. &quot;CateringApp&quot;).</li>
-                    <li>In the left sidebar, click <strong>Build</strong> → <strong>Realtime Database</strong>.</li>
+                    <li>Click <strong>Add Project</strong> and enter a project name (e.g. &quot;MH Catering&quot;).</li>
+                    <li>In the left sidebar, select <strong>Build</strong> → <strong>Realtime Database</strong>.</li>
                     <li>Click <strong>Create Database</strong> and choose <strong>Start in test mode</strong>.</li>
-                    <li>Copy the database URL (ending with <code className="text-pink-300">.firebaseio.com</code>) and paste it in the box above!</li>
+                    <li>Copy the database URL (ending in <code className="text-pink-300">.firebaseio.com</code>) and paste it above.</li>
                   </ol>
                   <p className="text-[11px] text-white/50 pt-1.5 border-t border-white/10">
-                    Once connected, all events and staff registrations on Android, iPhone, and PC will automatically stay in sync!
+                    Once connected, events and staff accounts stay synchronized across all devices.
                   </p>
                 </div>
               )}
@@ -373,20 +373,20 @@ export function AdminPage() {
       <GlassCard className="p-4 border-white/10 space-y-2">
         <div className="flex items-center gap-2 text-xs font-semibold text-white/90">
           <Sparkles size={14} className="text-violet-400" />
-          <span>Role Permissions Matrix</span>
+          <span>Role Permissions</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs text-white/70">
           <div className="bg-amber-500/10 border border-amber-400/20 rounded-lg p-2.5">
             <span className="font-bold text-amber-300 block mb-1">Admin</span>
-            <span>Full system control: Events CRUD, Food items CRUD, Cloud sync, and User management.</span>
+            <span>Full access: manage events, food menu, cloud sync, and staff accounts.</span>
           </div>
           <div className="bg-violet-500/10 border border-violet-400/20 rounded-lg p-2.5">
             <span className="font-bold text-violet-300 block mb-1">Staff</span>
-            <span>Operational staff: Can add events and view the live schedule & menu. Cannot modify menu.</span>
+            <span>Can add events and view the schedule and menu. Cannot edit the menu.</span>
           </div>
           <div className="bg-slate-500/10 border border-slate-400/20 rounded-lg p-2.5">
             <span className="font-bold text-slate-300 block mb-1">Viewer</span>
-            <span>Read-only: Can observe the live schedule, timings, and food menu. Cannot add or edit.</span>
+            <span>Read-only access to the schedule, timings, and food menu.</span>
           </div>
         </div>
       </GlassCard>
@@ -403,7 +403,7 @@ export function AdminPage() {
           <div className="flex items-center gap-2 text-xs">
             {isLive ? (
               <span className="text-emerald-400 flex items-center gap-1.5 font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 Live Cloud Synced · {lastRefreshedTime}
               </span>
             ) : (
@@ -428,7 +428,7 @@ export function AdminPage() {
               >
                 {/* User Info */}
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600/40 via-fuchsia-600/30 to-pink-600/30 border border-white/15 flex items-center justify-center text-white font-bold text-sm flex-shrink-0 shadow-inner">
+                  <div className="w-10 h-10 rounded-lg bg-violet-600/25 border border-violet-400/25 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
                     {u.username.charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
@@ -503,7 +503,7 @@ export function AdminPage() {
       </GlassCard>
 
       {/* Add New User Section */}
-      <GlassCard className="p-5 border-white/15 animate-fade-in-up">
+      <GlassCard className="p-5 border-white/15">
         <div className="flex items-center gap-2 mb-4">
           <div className="w-7 h-7 rounded-lg bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300">
             <UserPlus size={15} />
@@ -529,11 +529,12 @@ export function AdminPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Username */}
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-white/70 block mb-1.5 flex items-center gap-1.5">
+              <label htmlFor="admin-new-username" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
                 <User size={13} />
                 User Name
               </label>
               <input
+                id="admin-new-username"
                 type="text"
                 name="admin_user_input"
                 autoComplete="off"
@@ -550,11 +551,12 @@ export function AdminPage() {
 
             {/* Password */}
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-white/70 block mb-1.5 flex items-center gap-1.5">
+              <label htmlFor="admin-new-password" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
                 <Lock size={13} />
                 Password
               </label>
               <input
+                id="admin-new-password"
                 type="password"
                 name="admin_pass_input"
                 autoComplete="new-password"
@@ -571,11 +573,12 @@ export function AdminPage() {
 
             {/* Phone Number */}
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-white/70 block mb-1.5 flex items-center gap-1.5">
+              <label htmlFor="admin-new-phone" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
                 <Phone size={13} />
                 Phone Number
               </label>
               <input
+                id="admin-new-phone"
                 type="tel"
                 name="admin_phone_input"
                 autoComplete="off"
@@ -592,11 +595,12 @@ export function AdminPage() {
 
             {/* Permission Role */}
             <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-white/70 block mb-1.5 flex items-center gap-1.5">
+              <label htmlFor="admin-new-role" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
                 <Shield size={13} />
                 Role & Permission
               </label>
               <select
+                id="admin-new-role"
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as UserRole)}
                 className="glass-input text-sm cursor-pointer"

@@ -203,7 +203,7 @@ export function AddEventDialog({
                 {isEditing ? 'Edit Event' : 'Add Event'}
               </h2>
               <p className="text-xs text-white/50">
-                {isEditing ? 'Update event parameters and menu' : 'Fill details to schedule a new event'}
+                {isEditing ? 'Update event details and menu items' : 'Enter event details and select menu items'}
               </p>
             </div>
             <button
@@ -359,6 +359,7 @@ export function AddEventDialog({
                   <input
                     className="glass-input pl-8"
                     placeholder="Search food items…"
+                    aria-label="Search food items"
                     value={foodSearch}
                     onChange={e => setFoodSearch(e.target.value)}
                   />
@@ -463,7 +464,7 @@ export function AddEventDialog({
                     );
                   })}
                   {filteredFoodItems.length === 0 && (
-                    <p className="text-white/30 text-sm text-center py-6">No items found</p>
+                    <p className="text-white/50 text-sm text-center py-6">No items found</p>
                   )}
                 </div>
               </div>
@@ -506,7 +507,7 @@ export function AddEventDialog({
       {seriesAction && (
         <div
           className="fixed inset-0 z-[110] flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)' }}
+          style={{ background: 'rgba(6,7,16,0.78)' }}
           role="dialog"
           aria-modal="true"
         >

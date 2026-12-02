@@ -86,18 +86,13 @@ export function RootLayout() {
 
   return (
     <div className="bg-app relative min-h-dvh flex flex-col">
-      {/* Glow orbs */}
-      <div className="glow-orb glow-orb-1" aria-hidden />
-      <div className="glow-orb glow-orb-2" aria-hidden />
-      <div className="glow-orb glow-orb-3" aria-hidden />
-
       {/* Top Header */}
-      <header className="sticky top-0 z-40 px-4 py-2.5 backdrop-blur-md bg-black/30 border-b border-white/10">
+      <header className="sticky top-0 z-40 px-4 py-2.5 bg-[#101122]/95 border-b border-white/10">
         <div className="mx-auto max-w-3xl flex items-center justify-between gap-2">
           {/* Left: Brand name + sync status */}
           <div className="flex items-center gap-2.5 flex-shrink-0">
-            {/* Brand icon — default gradient icon, no image */}
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center shadow-md shadow-violet-500/30 flex-shrink-0">
+            {/* Brand icon */}
+            <div className="w-9 h-9 rounded-lg bg-violet-600 flex items-center justify-center flex-shrink-0">
               <Utensils size={18} className="text-white" />
             </div>
             <div>
@@ -141,8 +136,8 @@ export function RootLayout() {
           {user && (
             <div className="flex items-center gap-1.5 min-w-0">
               {/* User pill with avatar + role badge */}
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 text-xs text-white/90 shadow-inner min-w-0">
-                <div className="w-5 h-5 rounded-full bg-gradient-to-br from-violet-400 to-fuchsia-500 text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/8 border border-white/12 text-xs text-white/90 min-w-0">
+                <div className="w-5 h-5 rounded-full bg-violet-600 text-white flex items-center justify-center text-[10px] font-bold flex-shrink-0">
                   {user.username.charAt(0).toUpperCase()}
                 </div>
                 <span className="font-semibold text-white max-w-[70px] sm:max-w-[120px] truncate">
@@ -168,7 +163,7 @@ export function RootLayout() {
                       className="fixed inset-0 z-40"
                       onClick={() => setShowMenu(false)}
                     />
-                    <div className="absolute right-0 mt-2 w-52 bg-[#1a1a2e]/95 backdrop-blur-md border border-white/15 rounded-xl shadow-2xl z-50 overflow-hidden">
+                    <div className="absolute right-0 mt-2 w-52 bg-[#17182d] border border-white/15 rounded-xl shadow-xl z-50 overflow-hidden">
                       {/* User info header */}
                       <div className="px-3 py-2.5 border-b border-white/10">
                         <p className="text-xs font-semibold text-white">{user.username}</p>
@@ -263,11 +258,11 @@ export function RootLayout() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="logout-confirm-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 animate-fade-in"
         >
-          <div className="glass-card max-w-sm w-full p-6 border border-white/20 shadow-2xl animate-fade-in-up text-center">
-            <div className="w-14 h-14 rounded-2xl bg-red-500/15 border border-red-500/30 text-rose-400 mx-auto mb-4 flex items-center justify-center shadow-lg shadow-red-500/20">
-              <AlertTriangle size={28} className="text-amber-400" />
+          <div className="glass-card max-w-sm w-full p-6 border border-white/15 shadow-xl animate-fade-in-up text-center">
+            <div className="w-12 h-12 rounded-xl bg-red-500/15 border border-red-500/25 mx-auto mb-4 flex items-center justify-center">
+              <AlertTriangle size={24} className="text-amber-400" />
             </div>
 
             <h3
@@ -294,7 +289,7 @@ export function RootLayout() {
                   setShowLogoutConfirm(false);
                   logout();
                 }}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 active:scale-98 transition-all text-sm font-semibold text-white shadow-lg shadow-red-600/30 border border-red-400/30 cursor-pointer flex items-center justify-center gap-1.5"
+                className="flex-1 py-2.5 px-4 rounded-lg bg-red-600 hover:bg-red-700 transition-colors text-sm font-semibold text-white border border-red-500/40 cursor-pointer flex items-center justify-center gap-1.5"
               >
                 <LogOut size={15} />
                 <span>Log Out</span>

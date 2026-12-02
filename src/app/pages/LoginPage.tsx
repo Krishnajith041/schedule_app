@@ -158,21 +158,16 @@ export function LoginPage() {
 
   return (
     <div className="bg-app min-h-dvh flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Background Glow Orbs */}
-      <div className="glow-orb glow-orb-1" aria-hidden />
-      <div className="glow-orb glow-orb-2" aria-hidden />
-      <div className="glow-orb glow-orb-3" aria-hidden />
-
       {/* Main Auth Card */}
-      <div className="relative z-10 w-full max-w-md my-8 animate-fade-in-up">
-        <GlassCard className="p-6 sm:p-8 border border-white/15 shadow-2xl backdrop-blur-xl">
+      <div className="relative z-10 w-full max-w-md my-8">
+        <GlassCard className="p-6 sm:p-8 border border-white/12 shadow-xl">
           {/* Header & Logo */}
           <div className="text-center mb-5">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-2xl bg-white/5 border border-white/15 shadow-xl shadow-violet-500/10 mb-3 backdrop-blur-xl p-2.5">
+            <div className="inline-flex items-center justify-center w-20 h-20 rounded-xl bg-white/5 border border-white/12 mb-3 p-2.5">
               <img
                 src="/logo.png"
                 alt="MH CATERING & EVENTS"
-                className="w-full h-full object-contain drop-shadow-md"
+                className="w-full h-full object-contain"
               />
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
@@ -180,8 +175,8 @@ export function LoginPage() {
             </h1>
             <p className="text-sm text-white/60 mt-1">
               {mode === 'signin'
-                ? 'Sign in to access events & schedule'
-                : 'Create an account to join the catering staff'}
+                ? 'Sign in to view events and schedules'
+                : 'Create a staff account to get started'}
             </p>
           </div>
 
@@ -190,7 +185,7 @@ export function LoginPage() {
             <div className="flex items-center gap-1.5">
               {cloudConfig.enabled && cloudConfig.firebaseUrl ? (
                 <span className="flex items-center gap-1 text-emerald-400 font-medium">
-                  <Cloud size={13} className="animate-pulse" />
+                  <Cloud size={13} />
                   Team Cloud Sync Active
                 </span>
               ) : (
@@ -214,9 +209,9 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => switchMode('signin')}
-              className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                 mode === 'signin'
-                  ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md'
+                  ? 'bg-violet-600 text-white'
                   : 'text-white/60 hover:text-white'
               }`}
             >
@@ -226,9 +221,9 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => switchMode('signup')}
-              className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
                 mode === 'signup'
-                  ? 'bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white shadow-md'
+                  ? 'bg-violet-600 text-white'
                   : 'text-white/60 hover:text-white'
               }`}
             >
@@ -421,7 +416,7 @@ export function LoginPage() {
                 ) : (
                   <div className="flex items-center gap-1.5 text-[11px] text-emerald-400 mt-1.5">
                     <Cloud size={12} className="flex-shrink-0" />
-                    <span>Automatically connects to Team Cloud Sync upon registering</span>
+                    <span>Connects to Team Sync automatically once registered</span>
                   </div>
                 )}
               </div>
@@ -455,13 +450,13 @@ export function LoginPage() {
               >
                 {authSuccess ? (
                   <>
-                    <CheckCircle2 size={18} className="text-emerald-300 animate-bounce" />
-                    <span>{mode === 'signin' ? 'Signing in...' : 'Account registered! Connecting...'}</span>
+                    <CheckCircle2 size={18} className="text-emerald-300" />
+                    <span>{mode === 'signin' ? 'Signing in...' : 'Account created. Signing in...'}</span>
                   </>
                 ) : isSubmitting ? (
                   <>
                     <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>{mode === 'signin' ? 'Verifying...' : 'Registering & Syncing...'}</span>
+                    <span>{mode === 'signin' ? 'Signing in...' : 'Creating account...'}</span>
                   </>
                 ) : mode === 'signin' ? (
                   <>

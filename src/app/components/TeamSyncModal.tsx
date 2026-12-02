@@ -108,15 +108,15 @@ export function TeamSyncModal({
   return createPortal(
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)' }}
+      style={{ background: 'rgba(6,7,16,0.78)' }}
       role="dialog"
       aria-modal="true"
     >
-      <div className="glass-card w-full max-w-lg p-5 sm:p-6 border border-white/15 shadow-2xl animate-fade-in-up max-h-[90vh] flex flex-col">
+      <div className="glass-card w-full max-w-lg p-5 sm:p-6 border border-white/15 shadow-xl animate-fade-in-up max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-white/10 flex-shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-violet-600 via-fuchsia-600 to-pink-500 flex items-center justify-center text-white shadow-md shadow-violet-500/25">
+            <div className="w-9 h-9 rounded-lg bg-violet-600 flex items-center justify-center text-white">
               <Users size={18} />
             </div>
             <div>
@@ -138,14 +138,11 @@ export function TeamSyncModal({
           {/* Status Banner */}
           <div className="p-3.5 rounded-xl bg-violet-950/40 border border-violet-500/20 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <span className="relative flex h-3 w-3">
+              <span className="relative flex h-2.5 w-2.5">
                 {enabled && firebaseUrl ? (
-                  <>
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-                  </>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
                 ) : (
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-white/30"></span>
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white/30"></span>
                 )}
               </span>
               <div>
@@ -191,37 +188,39 @@ export function TeamSyncModal({
             </div>
           )}
 
-          {/* Enable Sync Checkbox */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10">
+              {/* Enable Sync Checkbox */}
+          <label htmlFor="team-sync-enabled" className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10 cursor-pointer">
             <div>
               <p className="text-sm font-semibold text-white">Enable Real-Time Cloud Sync</p>
-              <p className="text-xs text-white/50">
+              <p className="text-xs text-white/55">
                 Allows staff to view & edit the schedule at the same time
               </p>
             </div>
             <input
+              id="team-sync-enabled"
               type="checkbox"
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
               className="w-5 h-5 accent-violet-500 rounded cursor-pointer"
             />
-          </div>
+          </label>
 
           {enabled && (
             <div className="space-y-3.5 animate-fade-in">
               {/* Workspace ID */}
               <div>
-                <label className="block text-xs font-semibold text-white/80 uppercase tracking-wider mb-1">
+                <label htmlFor="team-sync-workspace" className="block text-xs font-semibold text-white/80 uppercase tracking-wider mb-1">
                   Team Workspace ID
                 </label>
                 <input
+                  id="team-sync-workspace"
                   type="text"
                   value={workspaceId}
                   onChange={(e) => setWorkspaceId(e.target.value)}
-                  placeholder="e.g. royal-caterers"
+                  placeholder="e.g. mh-catering"
                   className="glass-input text-sm"
                 />
-                <p className="text-[11px] text-white/40 mt-1">
+                <p className="text-[11px] text-white/50 mt-1">
                   Staff members using the same Workspace ID will share events automatically.
                 </p>
               </div>
@@ -229,7 +228,7 @@ export function TeamSyncModal({
               {/* Firebase Realtime Database URL */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-semibold text-white/80 uppercase tracking-wider flex items-center gap-1.5">
+                  <label htmlFor="team-sync-url" className="text-xs font-semibold text-white/80 uppercase tracking-wider flex items-center gap-1.5">
                     <Cloud size={14} className="text-violet-400" />
                     {isAdmin ? 'Firebase Database URL' : 'Team Database URL or Invite Link'}
                   </label>
@@ -240,11 +239,12 @@ export function TeamSyncModal({
                       className="text-xs text-violet-300 hover:text-white flex items-center gap-1 cursor-pointer"
                     >
                       <HelpCircle size={13} />
-                      <span>{showHelp ? 'Hide instructions' : 'Free Setup Guide'}</span>
+                      <span>{showHelp ? 'Hide instructions' : 'Setup Guide'}</span>
                     </button>
                   )}
                 </div>
                 <input
+                  id="team-sync-url"
                   type="url"
                   value={firebaseUrl}
                   onChange={(e) => setFirebaseUrl(e.target.value)}
@@ -252,18 +252,18 @@ export function TeamSyncModal({
                   className="glass-input text-sm font-mono text-xs"
                 />
                 {!isAdmin && (
-                  <p className="text-[11px] text-white/40 mt-1">
+                  <p className="text-[11px] text-white/50 mt-1">
                     Ask your admin for the Team Invite Link or Database URL, then paste it here to connect your phone.
                   </p>
                 )}
               </div>
 
-              {/* Free Setup Guide Accordion */}
+              {/* Setup Guide Accordion */}
               {showHelp && (
                 <div className="p-3.5 rounded-xl bg-violet-900/30 border border-violet-400/20 text-xs text-white/80 space-y-2 animate-fade-in">
                   <p className="font-semibold text-white flex items-center gap-1.5">
                     <Radio size={14} className="text-pink-400" />
-                    How to get your free database in 1 minute:
+                    Setting up Firebase Realtime Database:
                   </p>
                   <ol className="list-decimal list-inside space-y-1 text-white/70">
                     <li>
@@ -276,26 +276,26 @@ export function TeamSyncModal({
                       >
                         console.firebase.google.com <ExternalLink size={10} />
                       </a>{' '}
-                      (Free Google login).
+                      and sign in with Google.
                     </li>
-                    <li>Click <strong>Add Project</strong> (name it anything, e.g. "CateringApp").</li>
-                    <li>In the left sidebar, click <strong>Build</strong> → <strong>Realtime Database</strong>.</li>
-                    <li>Click <strong>Create Database</strong> and select <strong>Start in test mode</strong>.</li>
-                    <li>Copy the URL at the top (ending with <code className="text-pink-300">.firebaseio.com</code>) and paste it here!</li>
+                    <li>Click <strong>Add Project</strong> and enter a project name (e.g. "MH Catering").</li>
+                    <li>In the left sidebar, select <strong>Build</strong> → <strong>Realtime Database</strong>.</li>
+                    <li>Click <strong>Create Database</strong> and choose <strong>Start in test mode</strong>.</li>
+                    <li>Copy the database URL (ending in <code className="text-pink-300">.firebaseio.com</code>) and paste it above.</li>
                   </ol>
                   <p className="text-[11px] text-white/50 pt-1 border-t border-white/10">
-                    Once pasted, click <strong>Copy Invite Link</strong> below to send it to other staff!
+                    Once saved, use <strong>Copy Link</strong> below to connect your team.
                   </p>
                 </div>
               )}
 
               {/* Share invite link with other staff */}
               {firebaseUrl && (
-                <div className="p-3.5 rounded-xl bg-gradient-to-r from-violet-900/40 to-fuchsia-900/30 border border-violet-500/30">
+                <div className="p-3.5 rounded-xl bg-violet-950/50 border border-violet-500/30">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-semibold text-white flex items-center gap-1.5">
                       <Share2 size={14} className="text-pink-400" />
-                      Staff 1-Click Invite Link
+                      Team Invite Link
                     </span>
                     <button
                       type="button"
@@ -303,11 +303,11 @@ export function TeamSyncModal({
                       className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white flex items-center gap-1.5 transition-colors cursor-pointer"
                     >
                       {copiedLink ? <Check size={13} /> : <Copy size={13} />}
-                      <span>{copiedLink ? 'Copied Link!' : 'Copy Link'}</span>
+                      <span>{copiedLink ? 'Copied' : 'Copy Link'}</span>
                     </button>
                   </div>
                   <p className="text-[11px] text-white/60 leading-relaxed">
-                    Send this link to colleagues via WhatsApp or SMS. Opening the link on Android, iPhone, or PC automatically connects them to this workspace!
+                    Share this link with your team. Opening it connects their device to this workspace automatically.
                   </p>
                 </div>
               )}

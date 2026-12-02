@@ -3,7 +3,7 @@ import type { CateringEvent, CloudSyncConfig, FoodCategory, FoodItem } from '../
 const CLOUD_CONFIG_KEY = 'catering_cloud_config_v1';
 const BROADCAST_CHANNEL_NAME = 'caterplan_sync_channel';
 
-// Multi-tab broadcast channel for instantaneous zero-latency updates across windows/tabs
+// Cross-tab broadcast channel for real-time updates within the same device
 const broadcastChannel =
   typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined'
     ? new BroadcastChannel(BROADCAST_CHANNEL_NAME)
@@ -97,9 +97,6 @@ export function saveCloudSyncConfig(config: CloudSyncConfig): void {
   }
 }
 
-/**
- * Push a single event to Firebase Realtime Database
- */
 export async function pushEventToCloud(
   event: CateringEvent,
   config: CloudSyncConfig,
@@ -130,9 +127,6 @@ export async function pushEventToCloud(
   }
 }
 
-/**
- * Delete an event from Firebase Realtime Database
- */
 export async function deleteEventFromCloud(
   eventId: string,
   config: CloudSyncConfig,
@@ -161,9 +155,6 @@ export async function deleteEventFromCloud(
   }
 }
 
-/**
- * Fetch all events for the workspace from cloud
- */
 export async function fetchEventsFromCloud(
   config: CloudSyncConfig
 ): Promise<CateringEvent[] | null> {
@@ -198,9 +189,6 @@ export async function fetchEventsFromCloud(
   }
 }
 
-/**
- * Upload all current local events to initialize or sync the cloud workspace
- */
 export async function uploadAllEventsToCloud(
   events: CateringEvent[],
   config: CloudSyncConfig
@@ -227,9 +215,6 @@ export async function uploadAllEventsToCloud(
   }
 }
 
-/**
- * Test cloud connection by reading from the workspace
- */
 export async function testCloudConnection(
   firebaseUrl: string,
   workspaceId: string
@@ -277,9 +262,6 @@ export async function testCloudConnection(
   }
 }
 
-/**
- * Generate a 1-click invite link with sync configuration preloaded
- */
 export function generateTeamInviteLink(config: CloudSyncConfig): string {
   if (typeof window === 'undefined') return '';
   const origin = window.location.origin;
@@ -290,9 +272,6 @@ export function generateTeamInviteLink(config: CloudSyncConfig): string {
   return `${origin}${pathname}/?syncUrl=${encodedUrl}&ws=${encodedWs}#/login`;
 }
 
-/**
- * Push food categories and items to Firebase Realtime Database
- */
 export async function pushMenuToCloud(
   categories: FoodCategory[],
   foodItems: FoodItem[],
@@ -327,9 +306,6 @@ export async function pushMenuToCloud(
   }
 }
 
-/**
- * Fetch menu (categories and foodItems) for workspace from cloud
- */
 export async function fetchMenuFromCloud(
   config: CloudSyncConfig
 ): Promise<{ categories: FoodCategory[]; foodItems: FoodItem[]; updatedAt?: string; updatedBy?: string } | null> {
@@ -372,9 +348,6 @@ export async function fetchMenuFromCloud(
   }
 }
 
-/**
- * Push registered users registry to Firebase Realtime Database
- */
 export async function pushUsersToCloud(
   users: unknown[],
   config: CloudSyncConfig
@@ -398,9 +371,6 @@ export async function pushUsersToCloud(
   }
 }
 
-/**
- * Fetch registered users registry from cloud
- */
 export async function fetchUsersFromCloud(
   config: CloudSyncConfig
 ): Promise<unknown[] | null> {
@@ -428,9 +398,6 @@ export async function fetchUsersFromCloud(
   }
 }
 
-/**
- * Subscribe to multi-tab broadcast updates
- */
 export function onBroadcastUpdate(
   callback: (data: {
     type: 'EVENT_MUTATED' | 'MENU_MUTATED' | 'USERS_MUTATED';

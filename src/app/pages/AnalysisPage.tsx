@@ -128,12 +128,12 @@ export function AnalysisPage() {
       .sort((a, b) => b.value - a.value);
   }, [state.events, foodMap, state.categories]);
 
-  // ── AI Insights ──────────────────────────────────────────────────────────
+  // ── Insights ──────────────────────────────────────────────────────────────
   const insights = useMemo(() => {
     const tips: string[] = [];
 
     if (state.events.length === 0) {
-      return ["Add your first event to start seeing insights!"];
+      return ["Add your first event to start seeing insights."];
     }
 
     // Busiest weekday
@@ -144,12 +144,12 @@ export function AnalysisPage() {
     }
     const maxDayIdx = dayCount.indexOf(Math.max(...dayCount));
     if (dayCount[maxDayIdx] > 0) {
-      tips.push(`📅 Your busiest day is ${DAY_NAMES_FULL[maxDayIdx]} (${dayCount[maxDayIdx]} event${dayCount[maxDayIdx] > 1 ? 's' : ''}).`);
+      tips.push(`Busiest day: ${DAY_NAMES_FULL[maxDayIdx]} (${dayCount[maxDayIdx]} event${dayCount[maxDayIdx] > 1 ? 's' : ''}).`);
     }
 
     // Top item
     if (topFoodItems.length > 0) {
-      tips.push(`🍽️ "${topFoodItems[0].name}" is your highest-revenue food item at ${formatINR(topFoodItems[0].spend)}.`);
+      tips.push(`"${topFoodItems[0].name}" is your highest-revenue item at ${formatINR(topFoodItems[0].spend)}.`);
     }
 
     // Month-over-month
@@ -160,18 +160,18 @@ export function AnalysisPage() {
       const sign = Number(pct) >= 0 ? '▲' : '▼';
       tips.push(`${sign} Revenue is ${Math.abs(Number(pct))}% ${Number(pct) >= 0 ? 'up' : 'down'} vs. last month.`);
     } else if (thisM > 0) {
-      tips.push(`🚀 Great start this month — ${formatINR(thisM)} in revenue!`);
+      tips.push(`${formatINR(thisM)} in revenue this month.`);
     }
 
     // Bundle suggestion
     if (topFoodItems.length >= 2) {
-      tips.push(`💡 Tip: Consider bundling "${topFoodItems[0].name}" with "${topFoodItems[1].name}" as a combo package to increase bookings.`);
+      tips.push(`Consider bundling "${topFoodItems[0].name}" with "${topFoodItems[1].name}" as a combo to increase bookings.`);
     }
 
     // Upcoming events reminder
     const totalUpcoming = state.events.reduce((s, ev) => s + getFutureOccurrences(ev).length, 0);
     if (totalUpcoming > 0) {
-      tips.push(`🗓️ You have ${totalUpcoming} upcoming event occurrence${totalUpcoming !== 1 ? 's' : ''} in the next 3 months.`);
+      tips.push(`${totalUpcoming} upcoming event occurrence${totalUpcoming !== 1 ? 's' : ''} in the next 3 months.`);
     }
 
     return tips;
@@ -194,7 +194,7 @@ export function AnalysisPage() {
         </Link>
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Analysis</h1>
-          <p className="text-sm text-white/50 mt-0.5">AI-powered insights</p>
+          <p className="text-sm text-white/50 mt-0.5">Your business at a glance</p>
         </div>
       </div>
 
@@ -251,7 +251,7 @@ export function AnalysisPage() {
                         className="h-full rounded-full"
                         style={{
                           width: `${pct}%`,
-                          background: `linear-gradient(90deg, ${CHART_COLORS[i % CHART_COLORS.length]}, ${CHART_COLORS[(i+1) % CHART_COLORS.length]})`,
+                          backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
                         }}
                       />
                     </div>
@@ -295,11 +295,11 @@ export function AnalysisPage() {
         </GlassCard>
       )}
 
-      {/* AI Insights */}
+      {/* Insights */}
       <GlassCard className="p-4 mb-4">
         <div className="flex items-center gap-2 mb-3">
           <Lightbulb size={16} className="text-yellow-400" />
-          <h2 className="font-display font-semibold text-white text-sm">AI Insights</h2>
+          <h2 className="font-display font-semibold text-white text-sm">Insights</h2>
         </div>
         <div className="flex flex-col gap-2.5">
           {insights.map((tip, i) => (
@@ -316,8 +316,8 @@ export function AnalysisPage() {
 
       {/* Retention notice */}
       <div className="flex items-start gap-2 px-1 pb-2">
-        <Info size={13} className="text-white/25 flex-shrink-0 mt-0.5" />
-        <p className="text-xs text-white/25 leading-relaxed">
+        <Info size={13} className="text-white/45 flex-shrink-0 mt-0.5" />
+        <p className="text-xs text-white/45 leading-relaxed">
           Events older than 3 months are removed automatically on app load and every 24 hours.
         </p>
       </div>

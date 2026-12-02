@@ -91,7 +91,7 @@ export function CategorySection({
   }
 
   return (
-    <GlassCard className="overflow-hidden animate-fade-in-up">
+    <GlassCard className="overflow-hidden">
       {/* Category header */}
       <div className="flex items-center gap-2 p-4">
         <button
@@ -133,7 +133,7 @@ export function CategorySection({
 
       {expanded && (
         <div className="border-t border-white/8">
-          {/* Scrollable items container — fixed height for 5 items */}
+          {/* Scrollable items, fixed height for 5 visible rows */}
           {items.length > 0 && (
             <div
               style={{
@@ -224,12 +224,12 @@ export function CategorySection({
 
           {/* Empty state */}
           {items.length === 0 && !showAddForm && (
-            <p className="text-white/30 text-sm text-center py-4">No items yet</p>
+            <p className="text-white/50 text-sm text-center py-4">No items yet</p>
           )}
 
           {/* Admin hint when items > 5 */}
           {items.length > VISIBLE_ITEMS && (
-            <div className="text-center text-xs text-white/30 py-1 border-t border-white/5">
+            <div className="text-center text-xs text-white/50 py-1.5 border-t border-white/5">
               Scroll to see all {items.length} items
             </div>
           )}
