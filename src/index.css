@@ -157,25 +157,27 @@ h1, h2, h3, h4, h5, h6, .font-display {
 }
 
 /* ── Input / select styling ── */
-.glass-input {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 0.5rem;
-  color: #f1f5f9;
-  padding: 0.625rem 0.875rem;
-  font-size: 0.9rem;
-  font-family: 'Inter', system-ui, sans-serif;
-  width: 100%;
-  min-height: 44px;
-  transition: border-color 150ms ease, background-color 150ms ease;
+@layer components {
+  .glass-input {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 0.5rem;
+    color: #f1f5f9;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.9rem;
+    font-family: 'Inter', system-ui, sans-serif;
+    width: 100%;
+    min-height: 44px;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  .glass-input::placeholder { color: rgba(255, 255, 255, 0.38); }
+  .glass-input:focus {
+    outline: none;
+    border-color: #8b5cf6;
+    background: rgba(255, 255, 255, 0.09);
+  }
+  .glass-input option { background: #17182d; color: #f1f5f9; }
 }
-.glass-input::placeholder { color: rgba(255, 255, 255, 0.38); }
-.glass-input:focus {
-  outline: none;
-  border-color: #8b5cf6;
-  background: rgba(255, 255, 255, 0.09);
-}
-.glass-input option { background: #17182d; color: #f1f5f9; }
 
 /* ── Scrollable bottom sheet & modal ── */
 .bottom-sheet {

@@ -163,10 +163,10 @@ export function LoginPage() {
         <GlassCard className="p-6 sm:p-8 border border-white/12 shadow-xl">
           {/* Header & Logo */}
           <div className="text-center mb-5">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-xl bg-white/5 border border-white/12 mb-3 p-2.5">
+            <div className="inline-flex items-center justify-center w-24 h-24 rounded-full overflow-hidden border border-white/15 mb-3 shadow-md">
               <img
-                src="/logo.png"
-                alt="MH CATERING & EVENTS"
+                src={`${import.meta.env.BASE_URL}logo.svg`}
+                alt="MH Catering & Events"
                 className="w-full h-full object-contain"
               />
             </div>
