@@ -6,7 +6,7 @@ import type { CateringEvent, FoodItem } from '../types';
 
 interface EventCardProps {
   event: CateringEvent;
-  occurrenceDate?: string; // for recurring — the displayed date
+  occurrenceDate?: string; // displayed date for recurring occurrences
   foodItems: FoodItem[];
   onEdit:   (event: CateringEvent) => void;
   onDelete: (event: CateringEvent) => void;

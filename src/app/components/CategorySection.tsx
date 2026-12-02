@@ -133,7 +133,7 @@ export function CategorySection({
 
       {expanded && (
         <div className="border-t border-white/8">
-          {/* Scrollable items container — fixed height for 5 items */}
+          {/* Scrollable items, fixed height for 5 visible rows */}
           {items.length > 0 && (
             <div
               style={{

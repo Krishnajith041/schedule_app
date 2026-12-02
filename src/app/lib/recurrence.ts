@@ -36,14 +36,9 @@ export function expandRecurrence(event: CateringEvent): string[] {
     // Stop if hit occurrence limit
     if (count >= maxOccurrences) break;
 
-    // For weekly recurrence, check daysOfWeek
+    // Weekly with specific days is handled separately below
     if (rule.frequency === 'weekly' && rule.daysOfWeek && rule.daysOfWeek.length > 0) {
-      // Instead of stepping by interval weeks each time,
-      // we walk week by week within each interval period
-      // Build a "week window" approach: advance 1 day at a time within the interval window
-      // Actually: standard approach — find next occurrence by advancing 1 day
-      // Re-implement properly below
-      break; // placeholder — handled separately
+      break;
     }
 
     dates.push(toDateStr(current));
@@ -82,8 +77,6 @@ function expandWeeklyWithDays(
   const daysOfWeek = rule.daysOfWeek!.slice().sort((a, b) => a - b);
   const maxOccurrences = rule.occurrences ?? 500;
 
-  // Start from the Monday of the week containing base date
-  // Actually start from base date and walk forward
   let current = new Date(base);
   // Go to start of week (Sunday)
   const dayOfWeek = current.getDay();

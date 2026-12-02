@@ -30,13 +30,6 @@ export function isOlderThan3Months(dateStr: string): boolean {
   return date < cutoff;
 }
 
-/** 3-month cutoff date (start of day) */
-export function threeMonthCutoff(): Date {
-  const cutoff = new Date();
-  cutoff.setMonth(cutoff.getMonth() - 3);
-  cutoff.setHours(0, 0, 0, 0);
-  return cutoff;
-}
 
 /** Adds N months to a date */
 export function addMonths(date: Date, n: number): Date {
@@ -86,12 +79,4 @@ export function formatDisplayDate(dateStr: string): string {
   return `${d.getDate()} ${SHORT_MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** Check if two YYYY-MM-DD strings are the same day */
-export function isSameDay(a: string, b: string): boolean {
-  return a === b;
-}
 
-/** Compare two YYYY-MM-DD strings */
-export function compareDates(a: string, b: string): number {
-  return a < b ? -1 : a > b ? 1 : 0;
-}

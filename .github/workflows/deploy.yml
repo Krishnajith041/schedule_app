@@ -1,4 +1,4 @@
-name: Deploy CaterPlan to GitHub Pages
+name: Deploy MH Catering to GitHub Pages
 
 on:
   push:

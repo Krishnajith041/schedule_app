@@ -3,8 +3,8 @@ import { createContext, useContext } from 'react';
 export type UserRole = 'admin' | 'staff' | 'viewer';
 
 export interface RegisteredUser {
-  username: string; // unique identifier
-  passwordHash: string; // encoded password
+  username: string;
+  passwordHash: string;
   phoneNumber: string;
   role: UserRole;
   createdAt: string;
@@ -30,7 +30,7 @@ export interface AuthContextValue {
   login: (credentials: { username: string; password: string }) => Promise<LoginResult>;
   signup: (data: { username: string; password: string; phoneNumber: string }) => Promise<LoginResult>;
   logout: () => void;
-  // User Registry Management (Admin functions)
+  // Admin user registry functions
   allUsers: RegisteredUser[];
   refreshUsers: () => Promise<void>;
   addUser: (newUser: {

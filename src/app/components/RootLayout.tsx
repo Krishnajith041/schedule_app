@@ -96,7 +96,7 @@ export function RootLayout() {
         <div className="mx-auto max-w-3xl flex items-center justify-between gap-2">
           {/* Left: Brand name + sync status */}
           <div className="flex items-center gap-2.5 flex-shrink-0">
-            {/* Brand icon — default gradient icon, no image */}
+            {/* Brand icon */}
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center shadow-md shadow-violet-500/30 flex-shrink-0">
               <Utensils size={18} className="text-white" />
             </div>

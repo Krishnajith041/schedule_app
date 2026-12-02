@@ -1,7 +1,10 @@
 {
-  "name": "app",
+  "name": "mh-catering",
+  "description": "Catering event scheduler and food menu manager for MH Catering.",
+  "author": "MH Catering",
+  "license": "UNLICENSED",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +13,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "date-fns": "^4.4.0",
     "lucide-react": "^1.61.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

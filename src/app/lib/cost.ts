@@ -1,11 +1,9 @@
 /**
- * calcLineCost — the single source of truth for line-item pricing.
- *
- * Rule:
- *  - If defaultQuantity > 1, pricePerUnit is a BUNDLE price for that quantity.
- *    Line cost = pricePerUnit × (selectedQuantity / defaultQuantity)
- *  - If defaultQuantity === 1, it's a true per-unit price.
- *    Line cost = pricePerUnit × selectedQuantity
+ * Line-item pricing rule:
+ * - defaultQuantity > 1: pricePerUnit is a bundle price for that quantity.
+ *   Line cost = pricePerUnit * (selectedQuantity / defaultQuantity)
+ * - defaultQuantity === 1: standard per-unit price.
+ *   Line cost = pricePerUnit * selectedQuantity
  */
 export function calcLineCost(
   pricePerUnit: number,
@@ -16,18 +14,4 @@ export function calcLineCost(
     return pricePerUnit * selectedQuantity;
   }
   return pricePerUnit * (selectedQuantity / defaultQuantity);
-}
-
-/**
- * calcEventTotal — sum of all line costs for an event.
- */
-export function calcEventTotal(
-  items: { foodItemId: string; quantity: number }[],
-  foodItemMap: Map<string, { pricePerUnit: number; defaultQuantity: number }>
-): number {
-  return items.reduce((sum, item) => {
-    const fi = foodItemMap.get(item.foodItemId);
-    if (!fi) return sum;
-    return sum + calcLineCost(fi.pricePerUnit, fi.defaultQuantity, item.quantity);
-  }, 0);
 }

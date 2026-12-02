@@ -77,7 +77,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-      // Storage quota exceeded — silently ignore
+      // Storage quota exceeded - silently ignore
     }
   }, [state]);
 

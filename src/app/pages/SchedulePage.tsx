@@ -104,7 +104,7 @@ export function SchedulePage() {
         </div>
         <Link
           to="/analysis"
-          aria-label="Open AI Analysis"
+          aria-label="Open Analysis"
           className="btn-3d btn-icon btn-secondary"
         >
           <BarChart2 size={20} />
