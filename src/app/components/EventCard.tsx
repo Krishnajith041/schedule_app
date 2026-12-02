@@ -25,7 +25,7 @@ export function EventCard({ event, occurrenceDate, foodItems, onEdit, onDelete, 
   const isRecurringOccurrence = event.recurrence && occurrenceDate && occurrenceDate !== event.date;
 
   return (
-    <GlassCard className="p-4 animate-fade-in-up">
+    <GlassCard className="p-4">
       {/* Title row */}
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex-1 min-w-0">
@@ -119,7 +119,7 @@ export function EventCard({ event, occurrenceDate, foodItems, onEdit, onDelete, 
 
       {/* Notes */}
       {event.notes && (
-        <p className="text-xs text-white/40 mt-2 border-t border-white/5 pt-2 break-words">
+        <p className="text-xs text-white/55 mt-2 border-t border-white/5 pt-2 break-words">
           {event.notes}
         </p>
       )}
@@ -128,7 +128,7 @@ export function EventCard({ event, occurrenceDate, foodItems, onEdit, onDelete, 
       {(event.createdBy || event.updatedBy) && (
         <div className="flex items-center gap-1.5 mt-2 border-t border-white/5 pt-2">
           <UserCheck size={11} className="text-violet-400 flex-shrink-0" />
-          <span className="text-[11px] text-white/40">
+          <span className="text-[11px] text-white/50">
             {event.updatedBy
               ? `Updated by ${event.updatedBy.username}`
               : `Added by ${event.createdBy?.username}`}

@@ -317,12 +317,12 @@ export function FoodItemsPage() {
       <div className="flex flex-col gap-4">
         {state.categories.length === 0 ? (
           <GlassCard className="p-8 text-center">
-            <p className="text-white/40 text-sm">No categories yet.</p>
+            <p className="text-white/50 text-sm">No categories yet.</p>
           </GlassCard>
         ) : isSearching && visibleSections.length === 0 ? (
-          <GlassCard className="p-8 text-center animate-fade-in-up">
-            <Search size={28} className="text-white/20 mx-auto mb-2.5" />
-            <p className="text-white/50 text-sm">
+          <GlassCard className="p-8 text-center">
+            <Search size={28} className="text-white/25 mx-auto mb-2.5" />
+            <p className="text-white/60 text-sm">
               No food items or categories match &ldquo;{searchQuery.trim()}&rdquo;
             </p>
             <button
@@ -360,7 +360,7 @@ export function FoodItemsPage() {
       {isAdmin && editingCat && createPortal(
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)' }}
+          style={{ background: 'rgba(6,7,16,0.78)' }}
           role="dialog"
           aria-modal="true"
         >
@@ -368,6 +368,7 @@ export function FoodItemsPage() {
             <h2 className="font-display font-bold text-white mb-4">Edit Category</h2>
             <input
               className="glass-input mb-4"
+              aria-label="Category name"
               value={editCatName}
               onChange={e => setEditCatName(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && handleSaveEditCategory()}
@@ -390,7 +391,7 @@ export function FoodItemsPage() {
       {isAdmin && confirmDelete && createPortal(
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)' }}
+          style={{ background: 'rgba(6,7,16,0.78)' }}
           role="dialog"
           aria-modal="true"
         >

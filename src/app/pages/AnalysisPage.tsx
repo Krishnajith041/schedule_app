@@ -251,7 +251,7 @@ export function AnalysisPage() {
                         className="h-full rounded-full"
                         style={{
                           width: `${pct}%`,
-                          background: `linear-gradient(90deg, ${CHART_COLORS[i % CHART_COLORS.length]}, ${CHART_COLORS[(i+1) % CHART_COLORS.length]})`,
+                          backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
                         }}
                       />
                     </div>
@@ -316,8 +316,8 @@ export function AnalysisPage() {
 
       {/* Retention notice */}
       <div className="flex items-start gap-2 px-1 pb-2">
-        <Info size={13} className="text-white/25 flex-shrink-0 mt-0.5" />
-        <p className="text-xs text-white/25 leading-relaxed">
+        <Info size={13} className="text-white/45 flex-shrink-0 mt-0.5" />
+        <p className="text-xs text-white/45 leading-relaxed">
           Events older than 3 months are removed automatically on app load and every 24 hours.
         </p>
       </div>

@@ -94,7 +94,7 @@ function expandWeeklyWithDays(
     const weekInInterval = weeksSinceStart % rule.interval;
 
     if (weekInInterval === 0) {
-      // This week is an active week — check each day
+      // Active week in interval: check each matching day
       for (const dow of daysOfWeek) {
         const candidate = addDays(current, dow);
         if (candidate < base) continue; // before base

@@ -138,9 +138,9 @@ export function SchedulePage() {
 
       {/* Day events */}
       {dayEvents.length === 0 ? (
-        <GlassCard className="p-8 text-center animate-fade-in-up">
-          <CalendarX size={32} className="text-white/20 mx-auto mb-3" />
-          <p className="text-white/40 text-sm">No events on this day</p>
+        <GlassCard className="p-8 text-center">
+          <CalendarX size={32} className="text-white/25 mx-auto mb-3" />
+          <p className="text-white/55 text-sm">No events on this day</p>
           {canAddEvent && (
             <button
               onClick={() => setShowDialog(true)}
@@ -194,7 +194,7 @@ export function SchedulePage() {
       {deleteConfirm && !editingEvent && createPortal(
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(6px)' }}
+          style={{ background: 'rgba(6,7,16,0.78)' }}
           role="dialog"
           aria-modal="true"
         >
