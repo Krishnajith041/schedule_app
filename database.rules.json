@@ -1,0 +1,42 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "workspaces": {
+      "$workspaceId": {
+        "members": {
+          ".read": "auth != null && data.child(auth.uid).child('role').val() === 'admin'",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || data.parent().child(auth.uid).child('role').val() === 'admin')",
+            ".write": "auth != null && root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'admin' && ($uid !== auth.uid || (newData.exists() && newData.child('role').val() === data.child('role').val()))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'email', 'displayName', 'role', 'createdAt']) && newData.child('uid').isString() && newData.child('uid').val() === $uid && newData.child('email').isString() && newData.child('displayName').isString() && (newData.child('role').val() === 'admin' || newData.child('role').val() === 'staff' || newData.child('role').val() === 'viewer') && newData.child('createdAt').isString() && (!newData.hasChild('phoneNumber') || newData.child('phoneNumber').isString()) && !newData.hasChild('password') && !newData.hasChild('passwordHash'))",
+            "lastLoginAt": {
+              ".write": "auth != null && auth.uid === $uid && root.child('workspaces').child($workspaceId).child('members').child(auth.uid).exists()",
+              ".validate": "newData.isString()"
+            }
+          }
+        },
+        "accessRequests": {
+          ".read": "auth != null && root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'admin'",
+          "$uid": {
+            ".read": "auth != null && (auth.uid === $uid || root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'admin')",
+            ".write": "auth != null && ((auth.uid === $uid && !root.child('workspaces').child($workspaceId).child('members').child(auth.uid).exists()) || root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'admin')",
+            ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'email', 'displayName', 'requestedAt']) && newData.child('uid').isString() && newData.child('uid').val() === $uid && newData.child('email').isString() && newData.child('displayName').isString() && newData.child('requestedAt').isString() && (!newData.hasChild('phoneNumber') || newData.child('phoneNumber').isString()) && !newData.hasChild('role') && !newData.hasChild('password') && !newData.hasChild('passwordHash'))"
+          }
+        },
+        "events": {
+          ".read": "auth != null && (root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'admin' || root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'staff' || root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'viewer')",
+          "$eventId": {
+            ".write": "auth != null && (newData.exists() ? (root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'admin' || root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'staff') : root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'admin')",
+            ".validate": "!newData.exists() || (newData.hasChildren(['id', 'title', 'date', 'createdAt']) && newData.child('id').isString() && newData.child('id').val() === $eventId && newData.child('title').isString() && newData.child('date').isString() && newData.child('createdAt').isString())"
+          }
+        },
+        "menu": {
+          ".read": "auth != null && (root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'admin' || root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'staff' || root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'viewer')",
+          ".write": "auth != null && root.child('workspaces').child($workspaceId).child('members').child(auth.uid).child('role').val() === 'admin'",
+          ".validate": "!newData.exists() || (newData.hasChild('updatedAt') && newData.child('updatedAt').isString())"
+        }
+      }
+    }
+  }
+}
