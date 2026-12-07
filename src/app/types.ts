@@ -52,6 +52,29 @@ export interface CateringEvent {
   updatedAt?: string;
 }
 
+// ─── Workspace Auth & Membership ────────────────────────────────────────────
+
+export type UserRole = 'admin' | 'staff' | 'viewer';
+
+export interface WorkspaceMember {
+  uid: string;
+  email: string;
+  displayName: string;
+  phoneNumber?: string;
+  role: UserRole;
+  createdAt: string;
+  updatedAt?: string;
+  lastLoginAt?: string;
+}
+
+export interface AccessRequest {
+  uid: string;
+  email: string;
+  displayName: string;
+  phoneNumber?: string;
+  requestedAt: string;
+}
+
 // ─── Cloud Sync Configuration ──────────────────────────────────────────────
 
 export interface CloudSyncConfig {

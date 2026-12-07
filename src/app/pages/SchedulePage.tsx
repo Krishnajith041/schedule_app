@@ -14,7 +14,6 @@ import { getOccurrencesOnDate } from '../lib/recurrence';
 import {
   pushEventToCloud,
   deleteEventFromCloud,
-  uploadAllEventsToCloud,
 } from '../lib/cloudSync';
 import type { CateringEvent } from '../types';
 
@@ -31,8 +30,7 @@ export function SchedulePage() {
   const [deleteConfirm, setDeleteConfirm] = useState<CateringEvent | null>(null);
 
   const isAdmin = user?.role === 'admin';
-  const canAddEvent = user?.role === 'admin' || user?.role === 'staff';
-  const canEditOrDelete = isAdmin;
+  const canAddOrEditEvent = user?.role === 'admin' || user?.role === 'staff';
 
   // Events visible on selected date (including recurring occurrences)
   const dayEvents = useMemo(() =>
@@ -54,11 +52,8 @@ export function SchedulePage() {
     };
     dispatch({ type: 'ADD_EVENT', payload: newEvent });
     setShowDialog(false);
-    // Push new event to cloud immediately
+    // Push individual event via authenticated RTDB path
     await pushEventToCloud(newEvent, cloudConfig, user?.username);
-    // Upload full list to keep cloud consistent
-    const updatedEvents = [newEvent, ...state.events];
-    await uploadAllEventsToCloud(updatedEvents, cloudConfig);
     syncNow();
   }
 
@@ -125,7 +120,7 @@ export function SchedulePage() {
         <h2 className="font-display font-semibold text-white text-base">
           {formatDisplayDate(selectedDate)}
         </h2>
-        {canAddEvent && (
+        {canAddOrEditEvent && (
           <Button3D
             variant="primary"
             onClick={() => setShowDialog(true)}
@@ -141,7 +136,7 @@ export function SchedulePage() {
         <GlassCard className="p-8 text-center">
           <CalendarX size={32} className="text-white/25 mx-auto mb-3" />
           <p className="text-white/55 text-sm">No events on this day</p>
-          {canAddEvent && (
+          {canAddOrEditEvent && (
             <button
               onClick={() => setShowDialog(true)}
               className="text-violet-400 text-sm mt-2 underline underline-offset-2 cursor-pointer"
@@ -160,7 +155,8 @@ export function SchedulePage() {
               foodItems={state.foodItems}
               onEdit={setEditingEvent}
               onDelete={setDeleteConfirm}
-              readOnly={!canEditOrDelete}
+              readOnly={!canAddOrEditEvent}
+              canDelete={isAdmin}
             />
           ))}
         </div>
@@ -184,7 +180,7 @@ export function SchedulePage() {
           categories={state.categories}
           foodItems={state.foodItems}
           onSave={handleEditEvent}
-          onDelete={handleDeleteEvent}
+          onDelete={isAdmin ? handleDeleteEvent : undefined}
           onClose={() => setEditingEvent(null)}
           isEditing
         />

@@ -1,156 +1,267 @@
-import { useState, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
+import {
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
+  signOut,
+  type User as FirebaseUser,
+} from 'firebase/auth';
 import {
   AuthContext,
   type AuthUser,
-  type RegisteredUser,
+  type PendingAuthUser,
+  type MembershipStatus,
+  type AccessRequest,
+  type WorkspaceMember,
   type UserRole,
   type LoginResult,
 } from './AuthContext';
 import {
+  getFirebaseAuth,
+  isFirebaseConfigured,
+  provisionAuthUser,
+} from '../lib/firebase';
+import {
   getInitialCloudConfig,
-  saveCloudSyncConfig,
-  fetchUsersFromCloud,
-  pushUsersToCloud,
+  enableCloudSyncConfig,
+  fetchMyMembership,
+  touchMyLastLogin,
+  fetchWorkspaceMembers,
+  saveWorkspaceMember,
+  removeWorkspaceMember,
+  fetchMyAccessRequest,
+  submitAccessRequest,
+  fetchAccessRequests,
+  deleteAccessRequest,
   onBroadcastUpdate,
 } from '../lib/cloudSync';
 
-const STORAGE_AUTH_KEY = 'catering_auth_user_v1';
-const STORAGE_USERS_KEY = 'catering_registered_users_v1';
-
-const ROOT_ADMIN: RegisteredUser = {
-  username: 'krishnajith',
-  passwordHash: btoa('kps@krishnajith'),
-  phoneNumber: '8089608409',
-  role: 'admin',
-  createdAt: '2026-01-01T00:00:00.000Z',
-};
+const LEGACY_AUTH_KEY = 'catering_auth_user_v1';
+const LEGACY_USERS_KEY = 'catering_registered_users_v1';
 
 function normalizePhone(p: string): string {
   return p.replace(/[\s\-()]/g, '').replace(/^\+/, '');
 }
 
-function loadLocalUsers(): RegisteredUser[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_USERS_KEY);
-    let list: RegisteredUser[] = raw ? JSON.parse(raw) : [];
-    if (!Array.isArray(list)) list = [];
-
-    // Ensure root admin always exists with 'admin' role
-    const adminIdx = list.findIndex(
-      u => u.username.toLowerCase() === ROOT_ADMIN.username.toLowerCase()
-    );
-    if (adminIdx === -1) {
-      list.unshift(ROOT_ADMIN);
-    } else {
-      list[adminIdx] = {
-        ...list[adminIdx],
-        role: 'admin',
-        passwordHash: ROOT_ADMIN.passwordHash,
-        phoneNumber: ROOT_ADMIN.phoneNumber,
-      };
+function getAuthErrorMessage(err: unknown): { code: string; message: string } {
+  if (typeof err === 'object' && err !== null && 'code' in err) {
+    const code = String((err as { code: unknown }).code);
+    switch (code) {
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+      case 'auth/user-not-found':
+        return { code, message: 'Incorrect email or password.' };
+      case 'auth/invalid-email':
+        return { code, message: 'Please enter a valid email address.' };
+      case 'auth/email-already-in-use':
+        return { code, message: 'An account with this email already exists. Try Sign In instead.' };
+      case 'auth/weak-password':
+        return { code, message: 'Password must be at least 6 characters.' };
+      case 'auth/too-many-requests':
+        return { code, message: 'Too many attempts. Please wait a moment and try again.' };
+      case 'auth/operation-not-allowed':
+        return {
+          code,
+          message: 'Email/Password sign-in is disabled in Firebase Console. Enable it under Authentication → Sign-in method.',
+        };
+      case 'auth/network-request-failed':
+        return { code, message: 'Network error contacting Firebase Authentication.' };
+      default:
+        return { code, message: `Authentication failed (${code}).` };
     }
-
-    try {
-      localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(list));
-    } catch {
-      // ignore
-    }
-    return list;
-  } catch {
-    return [ROOT_ADMIN];
   }
-}
-
-function saveLocalUsers(users: RegisteredUser[]): void {
-  try {
-    localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
-  } catch {
-    // ignore
-  }
+  return {
+    code: 'unknown',
+    message: err instanceof Error ? err.message : 'Authentication failed.',
+  };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [allUsers, setAllUsers] = useState<RegisteredUser[]>(() => loadLocalUsers());
+  const isFirebaseReady = isFirebaseConfigured();
 
-  const [user, setUser] = useState<AuthUser | null>(() => {
+  const [workspaceId, setWorkspaceId] = useState<string>(
+    () => getInitialCloudConfig().workspaceId
+  );
+  const workspaceIdRef = useRef(workspaceId);
+  useEffect(() => {
+    workspaceIdRef.current = workspaceId;
+  }, [workspaceId]);
+
+  const [fbUser, setFbUser] = useState<FirebaseUser | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [pendingUser, setPendingUser] = useState<PendingAuthUser | null>(null);
+  const [myAccessRequest, setMyAccessRequest] = useState<AccessRequest | null>(null);
+  const [membershipStatus, setMembershipStatus] = useState<MembershipStatus>(() =>
+    isFirebaseReady ? 'loading' : 'signed_out'
+  );
+  const [membershipError, setMembershipError] = useState<string | null>(null);
+
+  const [allUsers, setAllUsers] = useState<WorkspaceMember[]>([]);
+  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
+
+  // Remove legacy plaintext/Base64 auth storage keys on startup
+  useEffect(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_AUTH_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored) as AuthUser;
-        const users = loadLocalUsers();
-        const found = users.find(
-          u => u.username.toLowerCase() === parsed.username.toLowerCase()
-        );
-        if (found) {
-          return {
-            username: found.username,
-            phoneNumber: found.phoneNumber,
-            role: found.role,
-            loginTime: parsed.loginTime || new Date().toISOString(),
-          };
-        }
-      }
+      localStorage.removeItem(LEGACY_AUTH_KEY);
+      localStorage.removeItem(LEGACY_USERS_KEY);
     } catch {
-      // Storage error or invalid JSON
+      // ignore storage access errors
     }
-    return null;
-  });
-
-  const refreshUsers = useCallback(async () => {
-    const cloudConfig = getInitialCloudConfig();
-    let local = loadLocalUsers();
-
-    if (cloudConfig.enabled && cloudConfig.firebaseUrl) {
-      try {
-        const remoteUsers = await fetchUsersFromCloud(cloudConfig);
-        if (Array.isArray(remoteUsers) && remoteUsers.length > 0) {
-          const mergedMap = new Map<string, RegisteredUser>();
-          mergedMap.set(ROOT_ADMIN.username.toLowerCase(), ROOT_ADMIN);
-          // Add local users first
-          local.forEach(u => mergedMap.set(u.username.toLowerCase(), u));
-          // Remote users take precedence or add new
-          (remoteUsers as RegisteredUser[]).forEach(u => {
-            if (u && u.username) {
-              const key = u.username.toLowerCase();
-              if (key !== ROOT_ADMIN.username.toLowerCase()) {
-                mergedMap.set(key, u);
-              }
-            }
-          });
-          const merged = Array.from(mergedMap.values());
-          saveLocalUsers(merged);
-          local = merged;
-
-          // If there are local accounts that were created offline and missing on cloud, push them
-          const remoteKeys = new Set(
-            (remoteUsers as RegisteredUser[])
-              .filter(Boolean)
-              .map(u => u.username?.toLowerCase())
-          );
-          const hasMissingOnCloud = merged.some(u => !remoteKeys.has(u.username.toLowerCase()));
-          if (hasMissingOnCloud) {
-            pushUsersToCloud(merged, cloudConfig);
-          }
-        } else if (remoteUsers === null || remoteUsers.length === 0) {
-          // Cloud database is empty or uninitialized: seed cloud with current local users
-          pushUsersToCloud(local, cloudConfig);
-        }
-      } catch (err) {
-        console.warn('Failed syncing users from cloud', err);
-      }
-    }
-    setAllUsers(local);
   }, []);
 
-  // Sync users with cloud on load, on broadcast, and on 4-second auto-poll interval
-  useEffect(() => {
-    refreshUsers();
+  const resolveMembership = useCallback(
+    async (firebaseUser: FirebaseUser | null, targetWorkspaceId?: string) => {
+      const ws = targetWorkspaceId || workspaceIdRef.current;
 
+      if (!firebaseUser) {
+        setUser(null);
+        setPendingUser(null);
+        setMyAccessRequest(null);
+        setAllUsers([]);
+        setAccessRequests([]);
+        setMembershipError(null);
+        setMembershipStatus('signed_out');
+        return;
+      }
+
+      setMembershipError(null);
+      const res = await fetchMyMembership(ws, firebaseUser.uid);
+
+      if (res.status === 'ok' && res.member && res.member.role) {
+        const now = new Date().toISOString();
+        const authUser: AuthUser = {
+          uid: firebaseUser.uid,
+          email: firebaseUser.email || res.member.email,
+          username: res.member.displayName || firebaseUser.displayName || firebaseUser.email || 'Staff',
+          phoneNumber: res.member.phoneNumber || '',
+          role: res.member.role,
+          loginTime: now,
+        };
+        setUser(authUser);
+        setPendingUser(null);
+        setMyAccessRequest(null);
+        setMembershipStatus('member');
+        enableCloudSyncConfig(ws);
+        touchMyLastLogin(ws, firebaseUser.uid);
+        return;
+      }
+
+      if (res.status === 'ok' && !res.member) {
+        setUser(null);
+        setAllUsers([]);
+        setAccessRequests([]);
+        setPendingUser({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email || '',
+          displayName: firebaseUser.displayName || firebaseUser.email || 'User',
+        });
+        const existingReq = await fetchMyAccessRequest(ws, firebaseUser.uid);
+        setMyAccessRequest(existingReq);
+        setMembershipStatus('pending');
+        return;
+      }
+
+      if (res.status === 'denied') {
+        setUser(null);
+        setAllUsers([]);
+        setAccessRequests([]);
+        setPendingUser({
+          uid: firebaseUser.uid,
+          email: firebaseUser.email || '',
+          displayName: firebaseUser.displayName || firebaseUser.email || 'User',
+        });
+        const existingReq = await fetchMyAccessRequest(ws, firebaseUser.uid);
+        setMyAccessRequest(existingReq);
+        setMembershipStatus('pending');
+        setMembershipError(
+          `Your account does not yet have membership in workspace "${ws}". Ask an admin to grant access.`
+        );
+        return;
+      }
+
+      // Network / transient / unauthenticated error
+      setUser(null);
+      setPendingUser({
+        uid: firebaseUser.uid,
+        email: firebaseUser.email || '',
+        displayName: firebaseUser.displayName || firebaseUser.email || 'User',
+      });
+      setMembershipStatus('error');
+      setMembershipError(
+        res.status === 'unauthenticated'
+          ? 'Firebase Auth session expired. Please sign in again.'
+          : 'Could not verify workspace membership. Check your connection and Firebase Database URL.'
+      );
+    },
+    []
+  );
+
+  // Subscribe to real Firebase Auth state
+  useEffect(() => {
+    const auth = getFirebaseAuth();
+    if (!auth) {
+      setMembershipStatus('signed_out');
+      return;
+    }
+
+    const unsubscribe = onAuthStateChanged(auth, (current) => {
+      setFbUser(current);
+      if (current) {
+        setMembershipStatus('loading');
+      }
+      resolveMembership(current);
+    });
+
+    return () => unsubscribe();
+  }, [resolveMembership]);
+
+  const refreshMembership = useCallback(
+    async (overrideWorkspaceId?: string) => {
+      const nextWs = overrideWorkspaceId || getInitialCloudConfig().workspaceId;
+      if (nextWs !== workspaceIdRef.current) {
+        setWorkspaceId(nextWs);
+        workspaceIdRef.current = nextWs;
+      }
+      const auth = getFirebaseAuth();
+      const current = auth?.currentUser ?? fbUser;
+      await resolveMembership(current, nextWs);
+    },
+    [fbUser, resolveMembership]
+  );
+
+  const refreshUsers = useCallback(async () => {
+    if (!user || user.role !== 'admin') {
+      setAllUsers([]);
+      setAccessRequests([]);
+      return;
+    }
+    const ws = workspaceIdRef.current;
+    const [members, requests] = await Promise.all([
+      fetchWorkspaceMembers(ws),
+      fetchAccessRequests(ws),
+    ]);
+    if (members !== null) {
+      setAllUsers(
+        members.slice().sort((a, b) => a.displayName.localeCompare(b.displayName))
+      );
+    }
+    if (requests !== null) {
+      setAccessRequests(
+        requests.slice().sort((a, b) => (a.requestedAt < b.requestedAt ? 1 : -1))
+      );
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || user.role !== 'admin') return;
+
+    refreshUsers();
     const interval = setInterval(() => {
       refreshUsers();
-    }, 4000);
+    }, 5000);
 
-    const unsubscribe = onBroadcastUpdate(data => {
+    const unsubscribe = onBroadcastUpdate((data) => {
       if (data.type === 'USERS_MUTATED') {
         refreshUsers();
       }
@@ -160,348 +271,379 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearInterval(interval);
       unsubscribe();
     };
-  }, [refreshUsers]);
+  }, [user, refreshUsers]);
 
   const login = useCallback(
-    async (credentials: {
-      username: string;
-      password: string;
-    }): Promise<LoginResult> => {
-      const trimmedUser = credentials.username.trim();
-      const trimmedPass = credentials.password;
-
-      if (!trimmedUser) {
-        return { success: false, reason: 'invalid_input', message: 'User name is required.' };
+    async (credentials: { email: string; password: string }): Promise<LoginResult> => {
+      const auth = getFirebaseAuth();
+      if (!auth) {
+        return {
+          success: false,
+          reason: 'not_configured',
+          message: 'Firebase Authentication is not configured. Set VITE_FIREBASE_* environment variables first.',
+        };
       }
-      if (!trimmedPass) {
+
+      const trimmedEmail = credentials.email.trim();
+      const password = credentials.password;
+
+      if (!trimmedEmail || !trimmedEmail.includes('@')) {
+        return { success: false, reason: 'invalid_input', message: 'Enter a valid email address.' };
+      }
+      if (!password) {
         return { success: false, reason: 'invalid_input', message: 'Password is required.' };
       }
 
-      let users = loadLocalUsers();
-      let found = users.find(
-        u => u.username.toLowerCase() === trimmedUser.toLowerCase()
-      );
-
-      // If user not found in local storage, check if cloud sync has it
-      if (!found) {
-        const cloudConfig = getInitialCloudConfig();
-        if (cloudConfig.enabled && cloudConfig.firebaseUrl) {
-          try {
-            const remoteUsers = await fetchUsersFromCloud(cloudConfig);
-            if (Array.isArray(remoteUsers) && remoteUsers.length > 0) {
-              const mergedMap = new Map<string, RegisteredUser>();
-              mergedMap.set(ROOT_ADMIN.username.toLowerCase(), ROOT_ADMIN);
-              users.forEach(u => mergedMap.set(u.username.toLowerCase(), u));
-              (remoteUsers as RegisteredUser[]).forEach(u => {
-                if (u && u.username) {
-                  mergedMap.set(u.username.toLowerCase(), u);
-                }
-              });
-              users = Array.from(mergedMap.values());
-              saveLocalUsers(users);
-              setAllUsers(users);
-              found = users.find(
-                u => u.username.toLowerCase() === trimmedUser.toLowerCase()
-              );
-            }
-          } catch {
-            // ignore network issues during fallback
-          }
-        }
-      }
-
-      if (!found) {
-        return {
-          success: false,
-          reason: 'not_found',
-          message: `No registered account found with username "${trimmedUser}". Please check spelling, or tap Sign Up above to register a new account.`,
-        };
-      }
-
-      // Check password
-      const hash = btoa(trimmedPass);
-      if (found.passwordHash !== hash && found.passwordHash !== trimmedPass) {
-        return {
-          success: false,
-          reason: 'wrong_password',
-          message: 'Incorrect password. Please try again.',
-        };
-      }
-
-      // Successful login
-      const now = new Date().toISOString();
-      const updatedUsers = users.map(u =>
-        u.username.toLowerCase() === found!.username.toLowerCase()
-          ? { ...u, lastLoginAt: now }
-          : u
-      );
-      saveLocalUsers(updatedUsers);
-      setAllUsers(updatedUsers);
-
-      const cloudConfig = getInitialCloudConfig();
-      if (cloudConfig.enabled && cloudConfig.firebaseUrl) {
-        pushUsersToCloud(updatedUsers, cloudConfig);
-      }
-
-      const authUser: AuthUser = {
-        username: found.username,
-        phoneNumber: found.phoneNumber,
-        role: found.role,
-        loginTime: now,
-      };
-
-      setUser(authUser);
       try {
-        localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(authUser));
-      } catch {
-        // Storage quota
-      }
+        const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
+        const ws = enableCloudSyncConfig().workspaceId;
+        setWorkspaceId(ws);
+        workspaceIdRef.current = ws;
 
-      return { success: true };
+        const membership = await fetchMyMembership(ws, cred.user.uid);
+        await resolveMembership(cred.user, ws);
+
+        if (membership.status === 'ok' && membership.member?.role) {
+          return { success: true };
+        }
+        return {
+          success: true,
+          pendingApproval: true,
+          message: 'Signed in. Awaiting admin approval for this workspace.',
+        };
+      } catch (err) {
+        const parsed = getAuthErrorMessage(err);
+        return {
+          success: false,
+          reason:
+            parsed.code === 'auth/network-request-failed'
+              ? 'network_error'
+              : 'invalid_credential',
+          message: parsed.message,
+        };
+      }
     },
-    []
+    [resolveMembership]
   );
 
   const signup = useCallback(
     async (data: {
-      username: string;
+      email: string;
       password: string;
+      displayName: string;
       phoneNumber: string;
     }): Promise<LoginResult> => {
-      const trimmedUser = data.username.trim();
-      const trimmedPass = data.password;
+      const auth = getFirebaseAuth();
+      if (!auth) {
+        return {
+          success: false,
+          reason: 'not_configured',
+          message: 'Firebase Authentication is not configured. Set VITE_FIREBASE_* environment variables first.',
+        };
+      }
+
+      const trimmedEmail = data.email.trim();
+      const trimmedName = data.displayName.trim();
+      const password = data.password;
       const cleanPhone = normalizePhone(data.phoneNumber);
 
-      if (!trimmedUser || trimmedUser.length < 3) {
-        return {
-          success: false,
-          reason: 'invalid_input',
-          message: 'User name must be at least 3 characters.',
-        };
+      if (!trimmedName || trimmedName.length < 2) {
+        return { success: false, reason: 'invalid_input', message: 'Full name must be at least 2 characters.' };
       }
-      if (!trimmedPass || trimmedPass.length < 6) {
-        return {
-          success: false,
-          reason: 'invalid_input',
-          message: 'Password must be at least 6 characters.',
-        };
+      if (!trimmedEmail || !trimmedEmail.includes('@')) {
+        return { success: false, reason: 'invalid_input', message: 'Enter a valid email address.' };
+      }
+      if (!password || password.length < 6) {
+        return { success: false, reason: 'invalid_input', message: 'Password must be at least 6 characters.' };
       }
       if (!cleanPhone || cleanPhone.length < 7) {
-        return {
-          success: false,
-          reason: 'invalid_input',
-          message: 'Enter a valid phone number (at least 7 digits).',
-        };
+        return { success: false, reason: 'invalid_input', message: 'Enter a valid phone number (at least 7 digits).' };
       }
 
-      let currentUsers = loadLocalUsers();
-
-      // Check remote users first if cloud enabled
-      const cloudConfig = getInitialCloudConfig();
-      if (cloudConfig.enabled && cloudConfig.firebaseUrl) {
-        try {
-          const remoteUsers = await fetchUsersFromCloud(cloudConfig);
-          if (Array.isArray(remoteUsers) && remoteUsers.length > 0) {
-            const mergedMap = new Map<string, RegisteredUser>();
-            mergedMap.set(ROOT_ADMIN.username.toLowerCase(), ROOT_ADMIN);
-            currentUsers.forEach(u => mergedMap.set(u.username.toLowerCase(), u));
-            (remoteUsers as RegisteredUser[]).forEach(u => {
-              if (u && u.username) mergedMap.set(u.username.toLowerCase(), u);
-            });
-            currentUsers = Array.from(mergedMap.values());
-            saveLocalUsers(currentUsers);
-            setAllUsers(currentUsers);
-          }
-        } catch {
-          // ignore
-        }
-      }
-
-      const existing = currentUsers.find(
-        u => u.username.toLowerCase() === trimmedUser.toLowerCase()
-      );
-      if (existing) {
-        return {
-          success: false,
-          reason: 'user_exists',
-          message: `Username "${trimmedUser}" is already registered. Please switch to Sign In.`,
-        };
-      }
-
-      const now = new Date().toISOString();
-      const newUser: RegisteredUser = {
-        username: trimmedUser,
-        passwordHash: btoa(trimmedPass),
-        phoneNumber: data.phoneNumber.trim(),
-        role: 'staff', // New public registrations get Staff role
-        createdAt: now,
-        lastLoginAt: now,
-      };
-
-      const updatedUsers = [...currentUsers, newUser];
-      saveLocalUsers(updatedUsers);
-      setAllUsers(updatedUsers);
-
-      // Automatically enable and connect to cloud sync upon registration
-      if (!cloudConfig.enabled) {
-        cloudConfig.enabled = true;
-        saveCloudSyncConfig(cloudConfig);
-      }
-
-      if (cloudConfig.firebaseUrl) {
-        pushUsersToCloud(updatedUsers, cloudConfig);
-      }
-
-      const authUser: AuthUser = {
-        username: newUser.username,
-        phoneNumber: newUser.phoneNumber,
-        role: newUser.role,
-        loginTime: now,
-      };
-
-      setUser(authUser);
       try {
-        localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(authUser));
-      } catch {
-        // Storage quota
-      }
+        const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
+        await updateProfile(cred.user, { displayName: trimmedName });
 
-      return { success: true };
+        const ws = enableCloudSyncConfig().workspaceId;
+        setWorkspaceId(ws);
+        workspaceIdRef.current = ws;
+
+        // Public self-registration only records an unprivileged access request;
+        // Security Rules prevent setting membership or any role.
+        const req: AccessRequest = {
+          uid: cred.user.uid,
+          email: cred.user.email || trimmedEmail,
+          displayName: trimmedName,
+          phoneNumber: data.phoneNumber.trim(),
+          requestedAt: new Date().toISOString(),
+        };
+        await submitAccessRequest(ws, req);
+        await resolveMembership(cred.user, ws);
+
+        return {
+          success: true,
+          pendingApproval: true,
+          message: 'Account created and access request submitted. An admin must approve your role before syncing.',
+        };
+      } catch (err) {
+        const parsed = getAuthErrorMessage(err);
+        return {
+          success: false,
+          reason:
+            parsed.code === 'auth/email-already-in-use'
+              ? 'user_exists'
+              : 'invalid_credential',
+          message: parsed.message,
+        };
+      }
+    },
+    [resolveMembership]
+  );
+
+  const requestWorkspaceAccess = useCallback(
+    async (details: { displayName: string; phoneNumber: string }) => {
+      const auth = getFirebaseAuth();
+      const current = auth?.currentUser;
+      if (!current) {
+        return { ok: false, error: 'Sign in with Firebase first.' };
+      }
+      const trimmedName = details.displayName.trim() || current.displayName || current.email || 'Staff';
+      const req: AccessRequest = {
+        uid: current.uid,
+        email: current.email || '',
+        displayName: trimmedName,
+        phoneNumber: details.phoneNumber.trim(),
+        requestedAt: new Date().toISOString(),
+      };
+      const res = await submitAccessRequest(workspaceIdRef.current, req);
+      if (res.ok) {
+        setMyAccessRequest(req);
+      }
+      return res;
     },
     []
   );
 
-  const logout = useCallback(() => {
-    setUser(null);
-    try {
-      localStorage.removeItem(STORAGE_AUTH_KEY);
-    } catch {
-      // Storage error
+  const logout = useCallback(async () => {
+    const auth = getFirebaseAuth();
+    if (auth) {
+      await signOut(auth).catch(() => {});
     }
+    setUser(null);
+    setPendingUser(null);
+    setMyAccessRequest(null);
+    setAllUsers([]);
+    setAccessRequests([]);
+    setMembershipError(null);
+    setMembershipStatus('signed_out');
   }, []);
 
   const addUser = useCallback(
-    (newUserData: {
-      username: string;
+    async (newUserData: {
+      email: string;
+      displayName: string;
       phoneNumber: string;
       password: string;
       role: UserRole;
-    }): { success: boolean; error?: string } => {
-      const trimmedUser = newUserData.username.trim();
-      if (!trimmedUser || trimmedUser.length < 3) {
-        return { success: false, error: 'Username must be at least 3 characters' };
+    }): Promise<{ success: boolean; error?: string }> => {
+      if (!user || user.role !== 'admin') {
+        return { success: false, error: 'Only workspace admins can add staff members.' };
+      }
+
+      const trimmedEmail = newUserData.email.trim();
+      const trimmedName = newUserData.displayName.trim();
+      if (!trimmedName || trimmedName.length < 2) {
+        return { success: false, error: 'Name must be at least 2 characters.' };
+      }
+      if (!trimmedEmail || !trimmedEmail.includes('@')) {
+        return { success: false, error: 'Enter a valid email address.' };
       }
       if (!newUserData.password || newUserData.password.length < 6) {
-        return { success: false, error: 'Password must be at least 6 characters' };
+        return { success: false, error: 'Password must be at least 6 characters.' };
       }
       const cleanPhone = normalizePhone(newUserData.phoneNumber);
       if (!cleanPhone || cleanPhone.length < 7) {
-        return { success: false, error: 'Valid phone number is required (min 7 digits)' };
+        return { success: false, error: 'Valid phone number is required (min 7 digits).' };
       }
 
-      const current = loadLocalUsers();
-      if (current.some(u => u.username.toLowerCase() === trimmedUser.toLowerCase())) {
-        return { success: false, error: `Username "${trimmedUser}" is already registered` };
+      try {
+        const created = await provisionAuthUser(
+          trimmedEmail,
+          newUserData.password,
+          trimmedName
+        );
+        const member: WorkspaceMember = {
+          uid: created.uid,
+          email: created.email,
+          displayName: trimmedName,
+          phoneNumber: newUserData.phoneNumber.trim(),
+          role: newUserData.role,
+          createdAt: new Date().toISOString(),
+        };
+        const saveRes = await saveWorkspaceMember(workspaceIdRef.current, member);
+        if (!saveRes.ok) {
+          return {
+            success: false,
+            error: `Auth account created (UID: ${created.uid}), but saving workspace membership failed: ${saveRes.error}`,
+          };
+        }
+        await refreshUsers();
+        return { success: true };
+      } catch (err) {
+        return { success: false, error: getAuthErrorMessage(err).message };
+      }
+    },
+    [user, refreshUsers]
+  );
+
+  const addMemberByUid = useCallback(
+    async (memberData: {
+      uid: string;
+      email: string;
+      displayName: string;
+      phoneNumber: string;
+      role: UserRole;
+    }): Promise<{ success: boolean; error?: string }> => {
+      if (!user || user.role !== 'admin') {
+        return { success: false, error: 'Only workspace admins can grant membership.' };
+      }
+      const uid = memberData.uid.trim();
+      const email = memberData.email.trim();
+      const displayName = memberData.displayName.trim();
+      if (!uid) return { success: false, error: 'Firebase User UID is required.' };
+      if (!email || !email.includes('@')) return { success: false, error: 'Valid email is required.' };
+      if (!displayName) return { success: false, error: 'Display name is required.' };
+      if (uid === user.uid) {
+        return { success: false, error: 'Cannot modify your own membership or role.' };
       }
 
-      const newUser: RegisteredUser = {
-        username: trimmedUser,
-        passwordHash: btoa(newUserData.password),
-        phoneNumber: newUserData.phoneNumber.trim(),
-        role: newUserData.role,
+      const member: WorkspaceMember = {
+        uid,
+        email,
+        displayName,
+        phoneNumber: memberData.phoneNumber.trim(),
+        role: memberData.role,
         createdAt: new Date().toISOString(),
       };
+      const res = await saveWorkspaceMember(workspaceIdRef.current, member);
+      if (!res.ok) return { success: false, error: res.error };
 
-      const updated = [...current, newUser];
-      saveLocalUsers(updated);
-      setAllUsers(updated);
-
-      // Automatically enable and connect to cloud sync
-      const cloudConfig = getInitialCloudConfig();
-      if (!cloudConfig.enabled) {
-        cloudConfig.enabled = true;
-        saveCloudSyncConfig(cloudConfig);
-      }
-
-      if (cloudConfig.firebaseUrl) {
-        pushUsersToCloud(updated, cloudConfig);
-      }
-
+      await deleteAccessRequest(workspaceIdRef.current, uid);
+      await refreshUsers();
       return { success: true };
     },
-    []
+    [user, refreshUsers]
+  );
+
+  const approveAccessRequest = useCallback(
+    async (
+      request: AccessRequest,
+      role: UserRole
+    ): Promise<{ success: boolean; error?: string }> => {
+      if (!user || user.role !== 'admin') {
+        return { success: false, error: 'Only workspace admins can approve requests.' };
+      }
+      if (request.uid === user.uid) {
+        return { success: false, error: 'Cannot change your own role.' };
+      }
+      const member: WorkspaceMember = {
+        uid: request.uid,
+        email: request.email,
+        displayName: request.displayName,
+        phoneNumber: request.phoneNumber || '',
+        role,
+        createdAt: new Date().toISOString(),
+      };
+      const res = await saveWorkspaceMember(workspaceIdRef.current, member);
+      if (!res.ok) return { success: false, error: res.error };
+
+      await deleteAccessRequest(workspaceIdRef.current, request.uid);
+      await refreshUsers();
+      return { success: true };
+    },
+    [user, refreshUsers]
+  );
+
+  const rejectAccessRequest = useCallback(
+    async (uid: string) => {
+      if (!user || user.role !== 'admin') return;
+      await deleteAccessRequest(workspaceIdRef.current, uid);
+      await refreshUsers();
+    },
+    [user, refreshUsers]
   );
 
   const updateUserRole = useCallback(
-    (targetUsername: string, newRole: UserRole) => {
-      if (targetUsername.toLowerCase() === ROOT_ADMIN.username.toLowerCase()) {
-        return; // Root admin role cannot be changed
+    async (
+      targetUid: string,
+      newRole: UserRole
+    ): Promise<{ success: boolean; error?: string }> => {
+      if (!user || user.role !== 'admin') {
+        return { success: false, error: 'Only workspace admins can update roles.' };
+      }
+      if (targetUid === user.uid) {
+        return { success: false, error: 'You cannot change your own role.' };
+      }
+      const existing = allUsers.find(u => u.uid === targetUid);
+      if (!existing) {
+        return { success: false, error: 'Member not found.' };
       }
 
-      const current = loadLocalUsers();
-      const updated = current.map(u =>
-        u.username.toLowerCase() === targetUsername.toLowerCase()
-          ? { ...u, role: newRole }
-          : u
-      );
+      const updatedMember: WorkspaceMember = {
+        ...existing,
+        role: newRole,
+        updatedAt: new Date().toISOString(),
+      };
+      const res = await saveWorkspaceMember(workspaceIdRef.current, updatedMember);
+      if (!res.ok) return { success: false, error: res.error };
 
-      saveLocalUsers(updated);
-      setAllUsers(updated);
-
-      // If the currently logged in user is being modified, update active session
-      if (user && user.username.toLowerCase() === targetUsername.toLowerCase()) {
-        const updatedUser: AuthUser = { ...user, role: newRole };
-        setUser(updatedUser);
-        try {
-          localStorage.setItem(STORAGE_AUTH_KEY, JSON.stringify(updatedUser));
-        } catch {
-          // ignore
-        }
-      }
-
-      const cloudConfig = getInitialCloudConfig();
-      if (cloudConfig.enabled && cloudConfig.firebaseUrl) {
-        pushUsersToCloud(updated, cloudConfig);
-      }
+      await refreshUsers();
+      return { success: true };
     },
-    [user]
+    [user, allUsers, refreshUsers]
   );
 
   const deleteUser = useCallback(
-    (targetUsername: string): { success: boolean; error?: string } => {
-      if (targetUsername.toLowerCase() === ROOT_ADMIN.username.toLowerCase()) {
-        return { success: false, error: 'Primary admin account cannot be deleted' };
+    async (targetUid: string): Promise<{ success: boolean; error?: string }> => {
+      if (!user || user.role !== 'admin') {
+        return { success: false, error: 'Only workspace admins can remove members.' };
+      }
+      if (targetUid === user.uid) {
+        return { success: false, error: 'You cannot remove your own admin access.' };
       }
 
-      const current = loadLocalUsers();
-      const updated = current.filter(
-        u => u.username.toLowerCase() !== targetUsername.toLowerCase()
-      );
+      const res = await removeWorkspaceMember(workspaceIdRef.current, targetUid);
+      if (!res.ok) return { success: false, error: res.error };
 
-      saveLocalUsers(updated);
-      setAllUsers(updated);
-
-      const cloudConfig = getInitialCloudConfig();
-      if (cloudConfig.enabled && cloudConfig.firebaseUrl) {
-        pushUsersToCloud(updated, cloudConfig);
-      }
-
+      await refreshUsers();
       return { success: true };
     },
-    []
+    [user, refreshUsers]
   );
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        isAuthenticated: !!user,
+        pendingUser,
+        myAccessRequest,
+        membershipStatus,
+        membershipError,
+        isFirebaseReady,
+        isAuthenticated: !!user && membershipStatus === 'member',
+        workspaceId,
         login,
         signup,
         logout,
+        refreshMembership,
+        requestWorkspaceAccess,
         allUsers,
+        accessRequests,
         refreshUsers,
         addUser,
+        addMemberByUid,
+        approveAccessRequest,
+        rejectAccessRequest,
         updateUserRole,
         deleteUser,
       }}

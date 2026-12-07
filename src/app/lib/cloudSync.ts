@@ -112,6 +112,18 @@ export function saveCloudSyncConfig(config: CloudSyncConfig): void {
   }
 }
 
+export function enableCloudSyncConfig(workspaceId?: string): CloudSyncConfig {
+  const current = getInitialCloudConfig();
+  const next: CloudSyncConfig = {
+    ...current,
+    enabled: isFirebaseConfigured(),
+    workspaceId: workspaceId ? sanitizeWorkspaceId(workspaceId) : current.workspaceId,
+    firebaseUrl: getDefaultDatabaseUrl(),
+  };
+  saveCloudSyncConfig(next);
+  return next;
+}
+
 async function authenticatedRtdbFetch(
   path: string,
   options: RequestInit = {}
