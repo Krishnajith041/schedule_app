@@ -13,8 +13,6 @@ import {
   ShieldCheck,
   CheckCircle2,
   X,
-  Cloud,
-  CloudOff,
   Copy,
   Check,
   RefreshCw,
@@ -22,11 +20,9 @@ import {
   Clock,
 } from 'lucide-react';
 import { useAuth } from '../state/AuthContext';
-import { useAppContext } from '../state/AppContext';
 import { getMissingFirebaseEnvVars } from '../lib/firebase';
 import { GlassCard } from '../components/GlassCard';
 import { Button3D } from '../components/Button3D';
-import { TeamSyncModal } from '../components/TeamSyncModal';
 
 export function LoginPage() {
   const {
@@ -43,12 +39,10 @@ export function LoginPage() {
     refreshMembership,
     requestWorkspaceAccess,
   } = useAuth();
-  const { cloudConfig, updateCloudConfig, syncNow, syncStatus, lastSyncedAt } = useAppContext();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
-  const [showSyncModal, setShowSyncModal] = useState(false);
 
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -294,40 +288,18 @@ export function LoginPage() {
                 <span>{checkingStatus ? 'Checking...' : 'Check Approval Status'}</span>
               </Button3D>
 
-              <div className="flex gap-2">
-                <Button3D
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setShowSyncModal(true)}
-                  className="flex-1 justify-center text-xs"
-                >
-                  Change Workspace
-                </Button3D>
-                <Button3D
-                  type="button"
-                  variant="secondary"
-                  onClick={logout}
-                  className="flex-1 justify-center text-xs"
-                >
-                  <LogOut size={14} />
-                  <span>Sign Out</span>
-                </Button3D>
-              </div>
+              <Button3D
+                type="button"
+                variant="secondary"
+                onClick={logout}
+                className="w-full justify-center text-xs"
+              >
+                <LogOut size={14} />
+                <span>Sign Out</span>
+              </Button3D>
             </div>
           </GlassCard>
         </div>
-
-        {showSyncModal && (
-          <TeamSyncModal
-            config={cloudConfig}
-            onSaveConfig={updateCloudConfig}
-            onSyncNow={syncNow}
-            onClose={() => setShowSyncModal(false)}
-            syncStatus={syncStatus}
-            lastSyncedAt={lastSyncedAt}
-            isAdmin={false}
-          />
-        )}
       </div>
     );
   }
@@ -354,30 +326,6 @@ export function LoginPage() {
                 ? 'Sign in with your Firebase account'
                 : 'Create an account to request workspace access'}
             </p>
-          </div>
-
-          {/* Firebase Configuration Status Pill */}
-          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/10 mb-4 text-xs">
-            <div className="flex items-center gap-1.5">
-              {isFirebaseReady ? (
-                <span className="flex items-center gap-1 text-emerald-400 font-medium">
-                  <Cloud size={13} />
-                  Workspace: {cloudConfig.workspaceId}
-                </span>
-              ) : (
-                <span className="flex items-center gap-1 text-amber-300">
-                  <CloudOff size={13} />
-                  Firebase Config Missing
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowSyncModal(true)}
-              className="text-violet-300 hover:text-white underline underline-offset-2 flex items-center gap-1 cursor-pointer transition-colors text-[11px]"
-            >
-              {isFirebaseReady ? 'Workspace' : 'Setup Guide'}
-            </button>
           </div>
 
           {!isFirebaseReady && (
@@ -667,18 +615,6 @@ export function LoginPage() {
           </div>
         </GlassCard>
       </div>
-
-      {showSyncModal && (
-        <TeamSyncModal
-          config={cloudConfig}
-          onSaveConfig={updateCloudConfig}
-          onSyncNow={syncNow}
-          onClose={() => setShowSyncModal(false)}
-          syncStatus={syncStatus}
-          lastSyncedAt={lastSyncedAt}
-          isAdmin={false}
-        />
-      )}
     </div>
   );
 }

@@ -24,6 +24,7 @@ import {
 } from '../lib/firebase';
 import {
   getInitialCloudConfig,
+  enableCloudSyncConfig,
   fetchMyMembership,
   touchMyLastLogin,
   fetchWorkspaceMembers,
@@ -141,6 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setPendingUser(null);
         setMyAccessRequest(null);
         setMembershipStatus('member');
+        enableCloudSyncConfig(ws);
         touchMyLastLogin(ws, firebaseUser.uid);
         return;
       }
@@ -294,7 +296,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const cred = await signInWithEmailAndPassword(auth, trimmedEmail, password);
-        const ws = getInitialCloudConfig().workspaceId;
+        const ws = enableCloudSyncConfig().workspaceId;
         setWorkspaceId(ws);
         workspaceIdRef.current = ws;
 
@@ -362,7 +364,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const cred = await createUserWithEmailAndPassword(auth, trimmedEmail, password);
         await updateProfile(cred.user, { displayName: trimmedName });
 
-        const ws = getInitialCloudConfig().workspaceId;
+        const ws = enableCloudSyncConfig().workspaceId;
         setWorkspaceId(ws);
         workspaceIdRef.current = ws;
 

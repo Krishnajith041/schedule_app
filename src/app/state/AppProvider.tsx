@@ -3,7 +3,7 @@ import { AppContext } from './AppContext';
 import { useAuth } from './AuthContext';
 import { reducer } from './reducer';
 import { SEED_CATEGORIES, SEED_FOOD_ITEMS } from './seedData';
-import { isFirebaseConfigured } from '../lib/firebase';
+import { isFirebaseConfigured, getDefaultDatabaseUrl } from '../lib/firebase';
 import {
   getInitialCloudConfig,
   saveCloudSyncConfig,
@@ -212,6 +212,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setSyncStatus('error');
     }
   }, [cloudConfig, isAuthenticated, user]);
+
+  // Automatically connect previously logged-in, newly signed-in, and signed-up users
+  // once authenticated; non-admin users always stay connected when Firebase is configured.
+  const wasAuthenticatedRef = useRef(false);
+  useEffect(() => {
+    const justAuthenticated = isAuthenticated && !wasAuthenticatedRef.current;
+    wasAuthenticatedRef.current = isAuthenticated;
+
+    if (!isAuthenticated || !user || !isFirebaseConfigured()) {
+      return;
+    }
+
+    if ((justAuthenticated || user.role !== 'admin') && !cloudConfig.enabled) {
+      const autoConnected: CloudSyncConfig = {
+        ...cloudConfig,
+        enabled: true,
+        firebaseUrl: getDefaultDatabaseUrl(),
+      };
+      setCloudConfig(autoConnected);
+      saveCloudSyncConfig(autoConnected);
+      setSyncStatus('idle');
+    }
+  }, [isAuthenticated, user, cloudConfig]);
 
   // Background auto-sync polling loop (authenticated workspace members only)
   useEffect(() => {

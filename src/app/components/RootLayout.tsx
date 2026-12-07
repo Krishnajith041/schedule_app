@@ -112,36 +112,36 @@ export function RootLayout() {
               <div className="text-xs font-bold text-white tracking-wider font-display">
                 MH CATERING &amp; EVENTS
               </div>
-              {/* Sync status indicator */}
-              <button
-                type="button"
-                onClick={() => setShowSyncModal(true)}
-                title={`${syncTitle} (Click to manage Team Sync)`}
-                className="text-[10px] flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity"
-              >
-                {cloudConfig.enabled && firebaseReady ? (
-                  syncStatus === 'syncing' ? (
-                    <RefreshCw size={10} className={syncColor} />
-                  ) : syncStatus === 'error' ? (
-                    <CloudOff size={10} className={syncColor} />
+              {/* Sync status indicator (Admin only) */}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowSyncModal(true)}
+                  title={`${syncTitle} (Click to manage Team Sync)`}
+                  className="text-[10px] flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity"
+                >
+                  {cloudConfig.enabled && firebaseReady ? (
+                    syncStatus === 'syncing' ? (
+                      <RefreshCw size={10} className={syncColor} />
+                    ) : syncStatus === 'error' ? (
+                      <CloudOff size={10} className={syncColor} />
+                    ) : (
+                      <Cloud size={10} className={syncColor} />
+                    )
                   ) : (
-                    <Cloud size={10} className={syncColor} />
-                  )
-                ) : (
-                  <CloudOff size={10} className="text-white/40" />
-                )}
-                <span className={syncColor}>
-                  {cloudConfig.enabled && firebaseReady
-                    ? syncStatus === 'syncing'
-                      ? 'Syncing…'
-                      : syncStatus === 'error'
-                      ? 'Sync Error'
-                      : isAdmin
-                      ? 'Team Sync'
-                      : 'Live'
-                    : 'Offline'}
-                </span>
-              </button>
+                    <CloudOff size={10} className="text-white/40" />
+                  )}
+                  <span className={syncColor}>
+                    {cloudConfig.enabled && firebaseReady
+                      ? syncStatus === 'syncing'
+                        ? 'Syncing…'
+                        : syncStatus === 'error'
+                        ? 'Sync Error'
+                        : 'Team Sync'
+                      : 'Offline'}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -252,8 +252,8 @@ export function RootLayout() {
         </div>
       )}
 
-      {/* ── Team Sync Modal ── */}
-      {showSyncModal && (
+      {/* ── Team Sync Modal (Admin only) ── */}
+      {isAdmin && showSyncModal && (
         <TeamSyncModal
           config={cloudConfig}
           onSaveConfig={updateCloudConfig}
