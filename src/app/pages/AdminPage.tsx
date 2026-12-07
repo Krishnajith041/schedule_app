@@ -11,6 +11,8 @@ import {
   Lock,
   Phone,
   User,
+  Mail,
+  KeyRound,
   CheckCircle2,
   AlertCircle,
   Clock,
@@ -21,16 +23,20 @@ import {
   Copy,
   Check,
   HelpCircle,
-  Radio,
 } from 'lucide-react';
-import { useAuth, type UserRole } from '../state/AuthContext';
+import { useAuth, type AccessRequest, type UserRole } from '../state/AuthContext';
 import { useAppContext } from '../state/AppContext';
+import {
+  getDefaultDatabaseUrl,
+  getMissingFirebaseEnvVars,
+  isFirebaseConfigured,
+} from '../lib/firebase';
 import { GlassCard } from '../components/GlassCard';
 import { Button3D } from '../components/Button3D';
 import {
-  cleanFirebaseUrl,
   testCloudConnection,
   generateTeamInviteLink,
+  sanitizeWorkspaceId,
 } from '../lib/cloudSync';
 
 const ROLE_CONFIG: Record<
@@ -41,66 +47,88 @@ const ROLE_CONFIG: Record<
     label: 'Admin',
     badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
     icon: ShieldCheck,
-    description: 'Full access: Events, Food Menu, Users & Team Sync',
+    description: 'Full access: manage events, food menu, cloud sync, and workspace members',
   },
   staff: {
     label: 'Staff',
     badgeClass: 'bg-violet-500/15 text-violet-300 border-violet-400/30',
     icon: CalendarPlus,
-    description: 'Can add new events and view schedule/menu',
+    description: 'Can create/update events and view schedule and menu',
   },
   viewer: {
     label: 'Viewer',
     badgeClass: 'bg-slate-500/15 text-slate-300 border-slate-400/30',
     icon: Eye,
-    description: 'Read-only: Can view schedule and menu',
+    description: 'Read-only access to schedule, timings, and food menu',
   },
 };
 
 export function AdminPage() {
-  const { user, allUsers, refreshUsers, addUser, updateUserRole, deleteUser } = useAuth();
-  const { cloudConfig, updateCloudConfig, syncNow, lastSyncedAt } = useAppContext();
+  const {
+    user,
+    allUsers,
+    accessRequests,
+    refreshUsers,
+    addUser,
+    addMemberByUid,
+    approveAccessRequest,
+    rejectAccessRequest,
+    updateUserRole,
+    deleteUser,
+  } = useAuth();
+  const { cloudConfig, syncNow, lastSyncedAt } = useAppContext();
 
-  // New user form state
-  const [newUsername, setNewUsername] = useState('');
+  // New user / existing UID form state
+  const [provisionMode, setProvisionMode] = useState<'create' | 'uid'>('create');
+  const [newEmail, setNewEmail] = useState('');
+  const [newDisplayName, setNewDisplayName] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newPhone, setNewPhone] = useState('');
+  const [newUid, setNewUid] = useState('');
   const [newRole, setNewRole] = useState<UserRole>('staff');
+  const [isProvisioning, setIsProvisioning] = useState(false);
 
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  // Selected approval roles keyed by request UID
+  const [requestRoles, setRequestRoles] = useState<Record<string, UserRole>>({});
 
   // Refresh state
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastRefreshedTime, setLastRefreshedTime] = useState<string>(
+  const [lastRefreshedTime, setLastRefreshedTime] = useState<string>(() =>
     new Date().toLocaleTimeString()
   );
 
-  // Cloud config edit state inside AdminPage
-  const [firebaseUrlInput, setFirebaseUrlInput] = useState(cloudConfig.firebaseUrl || '');
-  const [isSavingCloud, setIsSavingCloud] = useState(false);
+  // Cloud verification state
+  const [isTestingCloud, setIsTestingCloud] = useState(false);
   const [cloudMessage, setCloudMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
 
-  // Auto-poll registered users every 3 seconds while AdminPage is visible
+  const firebaseReady = isFirebaseConfigured();
+  const missingEnvVars = getMissingFirebaseEnvVars();
+  const databaseUrl = getDefaultDatabaseUrl();
+  const wsId = sanitizeWorkspaceId(cloudConfig.workspaceId);
+
   useEffect(() => {
     refreshUsers();
     const timer = setInterval(() => {
       refreshUsers();
       setLastRefreshedTime(new Date().toLocaleTimeString());
-    }, 3000);
+    }, 5000);
     return () => clearInterval(timer);
   }, [refreshUsers]);
 
   const handleManualRefresh = async () => {
     setIsRefreshing(true);
     await refreshUsers();
-    if (cloudConfig.enabled && cloudConfig.firebaseUrl) {
+    if (cloudConfig.enabled && firebaseReady) {
       await syncNow();
     }
     setLastRefreshedTime(new Date().toLocaleTimeString());
-    setTimeout(() => setIsRefreshing(false), 500);
+    setTimeout(() => setIsRefreshing(false), 400);
   };
 
   if (user?.role !== 'admin') {
@@ -110,67 +138,107 @@ export function AdminPage() {
           <ShieldAlert size={48} className="text-red-400 mx-auto mb-4" />
           <h2 className="text-lg font-bold text-white mb-2">Access Restricted</h2>
           <p className="text-sm text-white/60 mb-4">
-            Only administrators have permission to view and manage staff accounts.
+            Only workspace administrators have permission to manage staff membership and roles.
           </p>
         </GlassCard>
       </div>
     );
   }
 
-  const handleCreateUser = (e: React.FormEvent) => {
+  const handleCreateOrGrantUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
     setFormSuccess(null);
+    setIsProvisioning(true);
 
-    const res = addUser({
-      username: newUsername,
-      password: newPassword,
-      phoneNumber: newPhone,
-      role: newRole,
-    });
+    try {
+      if (provisionMode === 'create') {
+        const res = await addUser({
+          email: newEmail,
+          displayName: newDisplayName,
+          password: newPassword,
+          phoneNumber: newPhone,
+          role: newRole,
+        });
 
-    if (res.success) {
-      setFormSuccess(`User "${newUsername}" successfully registered as ${ROLE_CONFIG[newRole].label}!`);
-      setNewUsername('');
-      setNewPassword('');
-      setNewPhone('');
-      setNewRole('staff');
-      refreshUsers();
-    } else {
-      setFormError(res.error || 'Failed to register user.');
+        if (res.success) {
+          setFormSuccess(
+            `Account created for "${newDisplayName}" (${newEmail}) with ${ROLE_CONFIG[newRole].label} access.`
+          );
+          setNewEmail('');
+          setNewDisplayName('');
+          setNewPassword('');
+          setNewPhone('');
+          setNewRole('staff');
+        } else {
+          setFormError(res.error || 'Failed to provision staff account.');
+        }
+      } else {
+        const res = await addMemberByUid({
+          uid: newUid,
+          email: newEmail,
+          displayName: newDisplayName,
+          phoneNumber: newPhone,
+          role: newRole,
+        });
+
+        if (res.success) {
+          setFormSuccess(
+            `Granted ${ROLE_CONFIG[newRole].label} access to "${newDisplayName}" (${newUid}).`
+          );
+          setNewUid('');
+          setNewEmail('');
+          setNewDisplayName('');
+          setNewPhone('');
+          setNewRole('staff');
+        } else {
+          setFormError(res.error || 'Failed to add member.');
+        }
+      }
+    } finally {
+      setIsProvisioning(false);
     }
   };
 
-  const handleDelete = (username: string) => {
-    if (window.confirm(`Are you sure you want to delete user "${username}"? They will no longer be able to log in.`)) {
-      const res = deleteUser(username);
+  const handleApproveRequest = async (req: AccessRequest) => {
+    setActionError(null);
+    const chosenRole = requestRoles[req.uid] || 'viewer';
+    const res = await approveAccessRequest(req, chosenRole);
+    if (!res.success && res.error) {
+      setActionError(res.error);
+    }
+  };
+
+  const handleRoleChange = async (targetUid: string, role: UserRole) => {
+    setActionError(null);
+    const res = await updateUserRole(targetUid, role);
+    if (!res.success && res.error) {
+      setActionError(res.error);
+    }
+  };
+
+  const handleDelete = async (targetUid: string, name: string) => {
+    setActionError(null);
+    if (
+      window.confirm(
+        `Remove workspace access for "${name}"? They will immediately lose read/write access under Firebase Security Rules.`
+      )
+    ) {
+      const res = await deleteUser(targetUid);
       if (!res.success && res.error) {
-        alert(res.error);
-      } else {
-        refreshUsers();
+        setActionError(res.error);
       }
     }
   };
 
-  const handleSaveCloudUrl = async () => {
+  const handleVerifyCloud = async () => {
     setCloudMessage(null);
-    const cleaned = cleanFirebaseUrl(firebaseUrlInput);
-    if (!cleaned) {
-      setCloudMessage({ type: 'error', text: 'Please enter a valid Firebase URL' });
-      return;
-    }
-    setIsSavingCloud(true);
-    const test = await testCloudConnection(cleaned, cloudConfig.workspaceId || 'main-schedule');
-    setIsSavingCloud(false);
+    setIsTestingCloud(true);
+    const test = await testCloudConnection(wsId);
+    setIsTestingCloud(false);
 
     if (test.success) {
-      const updated = {
-        ...cloudConfig,
-        enabled: true,
-        firebaseUrl: cleaned,
-      };
-      updateCloudConfig(updated);
-      setCloudMessage({ type: 'success', text: 'Connected successfully! Cloud sync is now live for all users.' });
+      setCloudMessage({ type: 'success', text: test.message });
       await syncNow();
       refreshUsers();
     } else {
@@ -191,7 +259,7 @@ export function AdminPage() {
   const staffCount = allUsers.filter(u => u.role === 'staff').length;
   const viewerCount = allUsers.filter(u => u.role === 'viewer').length;
 
-  const isLive = cloudConfig.enabled && !!cloudConfig.firebaseUrl;
+  const isLive = cloudConfig.enabled && firebaseReady;
 
   return (
     <div className="page-content px-4 pt-6 pb-24 max-w-3xl mx-auto space-y-6">
@@ -205,7 +273,7 @@ export function AdminPage() {
             <h1 className="font-display text-2xl font-bold text-white">Staff & Permissions</h1>
           </div>
           <p className="text-sm text-white/50 mt-1">
-            Manage team access and permission levels for MH Catering.
+            Manage authenticated workspace members and roles for {wsId}.
           </p>
         </div>
 
@@ -214,140 +282,121 @@ export function AdminPage() {
           onClick={handleManualRefresh}
           disabled={isRefreshing}
           className="btn-3d btn-secondary text-xs flex items-center gap-1.5 px-3 py-2 cursor-pointer flex-shrink-0"
-          title="Refresh user list from cloud"
+          title="Refresh members from cloud"
         >
           <RefreshCw size={13} className={isRefreshing ? 'animate-spin' : ''} />
           <span className="hidden sm:inline">Refresh</span>
         </button>
       </div>
 
-      {/* ── Team Cloud Sync Card ── */}
+      {/* ── Authenticated Cloud Sync Status Card ── */}
       <GlassCard className="p-4 border-violet-500/30 space-y-3">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             {isLive ? (
               <Cloud size={18} className="text-emerald-400" />
             ) : (
-              <CloudOff size={18} className="text-red-400" />
+              <CloudOff size={18} className="text-amber-400" />
             )}
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-display font-semibold text-white text-sm">
-                  Team Cloud Sync Backend
+                  Authenticated Firebase Sync
                 </span>
                 <span
                   className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
                     isLive
                       ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40'
-                      : 'bg-red-500/20 text-red-300 border-red-400/40'
+                      : 'bg-amber-500/20 text-amber-300 border-amber-400/40'
                   }`}
                 >
-                  {isLive ? 'Live & Connected' : 'Offline / Not Connected'}
+                  {isLive ? 'Authenticated' : 'Not Configured'}
                 </span>
               </div>
               <p className="text-xs text-white/50 mt-0.5">
                 {isLive
-                  ? `Synced with Firebase · ${lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : 'Active'}`
-                  : 'Enter your Firebase Realtime Database URL below to sync across devices.'}
+                  ? `Workspace "${wsId}" · ${lastSyncedAt ? `Synced ${new Date(lastSyncedAt).toLocaleTimeString()}` : 'Active'}`
+                  : `Missing env config: ${missingEnvVars.join(', ')}`}
               </p>
             </div>
           </div>
 
-          {isLive && (
-            <button
-              type="button"
-              onClick={handleCopyInviteLink}
-              className="btn-3d btn-primary text-xs flex items-center gap-1.5 px-3 py-1.5 cursor-pointer flex-shrink-0"
-            >
-              {copiedLink ? <Check size={13} className="text-emerald-300" /> : <Copy size={13} />}
-              <span>{copiedLink ? 'Link Copied' : 'Copy Invite Link'}</span>
-            </button>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            {firebaseReady && (
+              <button
+                type="button"
+                onClick={handleVerifyCloud}
+                disabled={isTestingCloud}
+                className="btn-3d btn-secondary text-xs px-3 py-1.5 cursor-pointer flex-shrink-0"
+              >
+                {isTestingCloud ? 'Verifying...' : 'Verify Rules'}
+              </button>
+            )}
+            {isLive && (
+              <button
+                type="button"
+                onClick={handleCopyInviteLink}
+                className="btn-3d btn-primary text-xs flex items-center gap-1.5 px-3 py-1.5 cursor-pointer flex-shrink-0"
+              >
+                {copiedLink ? <Check size={13} className="text-emerald-300" /> : <Copy size={13} />}
+                <span>{copiedLink ? 'Link Copied' : 'Copy Sign-In Link'}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {copiedLink && (
           <div className="p-2.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-200 animate-fade-in flex items-center gap-2">
             <CheckCircle2 size={15} className="text-emerald-400 flex-shrink-0" />
             <span>
-              Link copied. Share it with team members to connect their device automatically.
+              Link copied. Staff still sign in with Firebase Authentication before accessing workspace data.
             </span>
           </div>
         )}
 
-        {/* Firebase URL Input */}
-        <div className="pt-1">
-          <label htmlFor="admin-firebase-url" className="text-[11px] font-semibold uppercase tracking-wider text-white/65 block mb-1">
-            Firebase Realtime Database URL
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="admin-firebase-url"
-              type="url"
-              value={firebaseUrlInput}
-              onChange={(e) => setFirebaseUrlInput(e.target.value)}
-              placeholder="https://your-project-default-rtdb.firebaseio.com"
-              className="glass-input text-xs flex-1"
-            />
-            <Button3D
-              variant="primary"
-              onClick={handleSaveCloudUrl}
-              disabled={isSavingCloud}
-              className="text-xs px-3 py-1.5 flex-shrink-0"
-            >
-              {isSavingCloud ? 'Testing...' : 'Save & Connect'}
-            </Button3D>
+        {databaseUrl && (
+          <div className="text-xs text-white/60 bg-white/5 border border-white/10 rounded-lg px-3 py-2 font-mono truncate">
+            {databaseUrl}/workspaces/{wsId}
           </div>
-          {cloudMessage && (
-            <p
-              className={`text-xs mt-1.5 flex items-center gap-1 ${
-                cloudMessage.type === 'success' ? 'text-emerald-300' : 'text-red-300'
-              }`}
-            >
-              {cloudMessage.type === 'success' ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
-              <span>{cloudMessage.text}</span>
-            </p>
-          )}
+        )}
 
-          {/* Help guide toggle if not connected */}
-          {!isLive && (
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={() => setShowHelp(prev => !prev)}
-                className="text-xs text-violet-300 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
-              >
-                <HelpCircle size={13} />
-                <span>{showHelp ? 'Hide setup instructions' : 'Setup instructions'}</span>
-              </button>
-              {showHelp && (
-                <div className="mt-2.5 p-3.5 rounded-xl bg-violet-950/60 border border-violet-400/20 text-xs text-white/80 space-y-2 animate-fade-in">
-                  <p className="font-semibold text-white flex items-center gap-1.5">
-                    <Radio size={14} className="text-pink-400" />
-                    Setting up Firebase Realtime Database:
-                  </p>
-                  <ol className="list-decimal list-inside space-y-1.5 text-white/70">
-                    <li>
-                      Open{' '}
-                      <a
-                        href="https://console.firebase.google.com"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-violet-300 underline underline-offset-2"
-                      >
-                        console.firebase.google.com
-                      </a>{' '}
-                      and sign in with your Google account.
-                    </li>
-                    <li>Click <strong>Add Project</strong> and enter a project name (e.g. &quot;MH Catering&quot;).</li>
-                    <li>In the left sidebar, select <strong>Build</strong> → <strong>Realtime Database</strong>.</li>
-                    <li>Click <strong>Create Database</strong> and choose <strong>Start in test mode</strong>.</li>
-                    <li>Copy the database URL (ending in <code className="text-pink-300">.firebaseio.com</code>) and paste it above.</li>
-                  </ol>
-                  <p className="text-[11px] text-white/50 pt-1.5 border-t border-white/10">
-                    Once connected, events and staff accounts stay synchronized across all devices.
-                  </p>
-                </div>
-              )}
+        {cloudMessage && (
+          <p
+            className={`text-xs flex items-center gap-1.5 ${
+              cloudMessage.type === 'success' ? 'text-emerald-300' : 'text-red-300'
+            }`}
+          >
+            {cloudMessage.type === 'success' ? <CheckCircle2 size={13} /> : <AlertCircle size={13} />}
+            <span>{cloudMessage.text}</span>
+          </p>
+        )}
+
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => setShowHelp(prev => !prev)}
+            className="text-xs text-violet-300 hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+          >
+            <HelpCircle size={13} />
+            <span>{showHelp ? 'Hide security setup' : 'Authenticated Firebase setup checklist'}</span>
+          </button>
+          {showHelp && (
+            <div className="mt-2.5 p-3.5 rounded-xl bg-violet-950/60 border border-violet-400/20 text-xs text-white/80 space-y-2 animate-fade-in">
+              <p className="font-semibold text-white">Security & Deployment Checklist:</p>
+              <ol className="list-decimal list-inside space-y-1.5 text-white/70">
+                <li>
+                  Enable <strong>Email/Password</strong> sign-in in Firebase Authentication Console.
+                </li>
+                <li>
+                  Deploy <code>database.rules.json</code> via Firebase CLI (<code>firebase deploy --only database</code>) or Realtime Database → Rules. Never use test-mode rules.
+                </li>
+                <li>
+                  Staff members sign up or are provisioned below; admins assign roles inside <code>/workspaces/{wsId}/members/&lt;UID&gt;</code>.
+                </li>
+                <li>
+                  Passwords and hashes are never stored in Realtime Database or browser storage.
+                </li>
+              </ol>
             </div>
           )}
         </div>
@@ -373,72 +422,139 @@ export function AdminPage() {
       <GlassCard className="p-4 border-white/10 space-y-2">
         <div className="flex items-center gap-2 text-xs font-semibold text-white/90">
           <Sparkles size={14} className="text-violet-400" />
-          <span>Role Permissions</span>
+          <span>Database-Enforced Role Permissions</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs text-white/70">
           <div className="bg-amber-500/10 border border-amber-400/20 rounded-lg p-2.5">
             <span className="font-bold text-amber-300 block mb-1">Admin</span>
-            <span>Full access: manage events, food menu, cloud sync, and staff accounts.</span>
+            <span>Full access: manage events, food menu, cloud sync, and staff membership.</span>
           </div>
           <div className="bg-violet-500/10 border border-violet-400/20 rounded-lg p-2.5">
             <span className="font-bold text-violet-300 block mb-1">Staff</span>
-            <span>Can add events and view the schedule and menu. Cannot edit the menu.</span>
+            <span>Can create and update events, and view the schedule and menu. Cannot edit menu or delete events.</span>
           </div>
           <div className="bg-slate-500/10 border border-slate-400/20 rounded-lg p-2.5">
             <span className="font-bold text-slate-300 block mb-1">Viewer</span>
-            <span>Read-only access to the schedule, timings, and food menu.</span>
+            <span>Read-only access to workspace schedule, timings, and food menu.</span>
           </div>
         </div>
       </GlassCard>
 
-      {/* Users List with Real-time indicator */}
+      {actionError && (
+        <div className="p-3 rounded-lg bg-red-500/15 border border-red-500/30 flex items-center gap-2 text-red-200 text-xs">
+          <AlertCircle size={15} className="text-red-400 flex-shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {/* Pending Access Requests */}
+      {accessRequests.length > 0 && (
+        <GlassCard className="overflow-hidden border-amber-400/30">
+          <div className="p-4 border-b border-white/10 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Clock size={16} className="text-amber-300" />
+              <h2 className="font-display font-semibold text-white text-base">
+                Pending Access Requests ({accessRequests.length})
+              </h2>
+            </div>
+          </div>
+
+          <div className="divide-y divide-white/5">
+            {accessRequests.map((req) => {
+              const selectedRole = requestRoles[req.uid] || 'viewer';
+              return (
+                <div
+                  key={req.uid}
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-semibold text-white text-sm truncate">{req.displayName}</p>
+                    <p className="text-xs text-white/60 truncate">{req.email}</p>
+                    <div className="flex items-center gap-3 text-[11px] text-white/45 flex-wrap">
+                      {req.phoneNumber && <span>{req.phoneNumber}</span>}
+                      <span className="font-mono">UID: {req.uid.slice(0, 10)}…</span>
+                      <span>{new Date(req.requestedAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <select
+                      value={selectedRole}
+                      onChange={(e) =>
+                        setRequestRoles(prev => ({
+                          ...prev,
+                          [req.uid]: e.target.value as UserRole,
+                        }))
+                      }
+                      aria-label={`Assign role for ${req.displayName}`}
+                      className="glass-input text-xs py-1.5 px-2.5 !min-h-[34px] w-auto cursor-pointer"
+                    >
+                      <option value="viewer">Viewer</option>
+                      <option value="staff">Staff</option>
+                      <option value="admin">Admin</option>
+                    </select>
+                    <Button3D
+                      variant="primary"
+                      type="button"
+                      onClick={() => handleApproveRequest(req)}
+                      className="!min-h-[34px] !py-1 !px-3 text-xs"
+                    >
+                      Approve
+                    </Button3D>
+                    <Button3D
+                      variant="secondary"
+                      type="button"
+                      onClick={() => rejectAccessRequest(req.uid)}
+                      className="!min-h-[34px] !py-1 !px-2.5 text-xs"
+                    >
+                      Dismiss
+                    </Button3D>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </GlassCard>
+      )}
+
+      {/* Workspace Members List */}
       <GlassCard className="overflow-hidden border-white/15">
         <div className="p-4 border-b border-white/10 flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <Users size={16} className="text-violet-400" />
             <h2 className="font-display font-semibold text-white text-base">
-              Registered Accounts ({allUsers.length})
+              Workspace Members ({allUsers.length})
             </h2>
           </div>
-          <div className="flex items-center gap-2 text-xs">
-            {isLive ? (
-              <span className="text-emerald-400 flex items-center gap-1.5 font-medium">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                Live Cloud Synced · {lastRefreshedTime}
-              </span>
-            ) : (
-              <span className="text-amber-300/80 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-400" />
-                Local Only (Connect above to sync with mobile)
-              </span>
-            )}
-          </div>
+          <span className="text-xs text-emerald-400 flex items-center gap-1.5 font-medium">
+            <span className="w-2 h-2 rounded-full bg-emerald-400" />
+            Synced · {lastRefreshedTime}
+          </span>
         </div>
 
         <div className="divide-y divide-white/5">
           {allUsers.map((u) => {
-            const isRootAdmin = u.username.toLowerCase() === 'krishnajith';
+            const isSelf = u.uid === user.uid;
             const roleInfo = ROLE_CONFIG[u.role] || ROLE_CONFIG.viewer;
             const RoleIcon = roleInfo.icon;
 
             return (
               <div
-                key={u.username}
+                key={u.uid}
                 className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors"
               >
-                {/* User Info */}
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-lg bg-violet-600/25 border border-violet-400/25 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-                    {u.username.charAt(0).toUpperCase()}
+                    {(u.displayName || u.email || 'U').charAt(0).toUpperCase()}
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-white text-sm truncate">
-                        {u.username}
+                        {u.displayName}
                       </span>
-                      {isRootAdmin && (
+                      {isSelf && (
                         <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40">
-                          Primary Owner
+                          You
                         </span>
                       )}
                       <span
@@ -450,46 +566,51 @@ export function AdminPage() {
                     </div>
 
                     <div className="flex items-center gap-3 text-xs text-white/50 mt-1 flex-wrap">
-                      <span className="flex items-center gap-1">
-                        <Phone size={11} className="text-white/40" />
-                        {u.phoneNumber}
-                      </span>
+                      <span className="truncate">{u.email}</span>
+                      {u.phoneNumber && (
+                        <span className="flex items-center gap-1">
+                          <Phone size={11} className="text-white/40" />
+                          {u.phoneNumber}
+                        </span>
+                      )}
                       {u.lastLoginAt ? (
                         <span className="flex items-center gap-1 text-[11px] text-emerald-400/70">
                           <Clock size={11} />
-                          Active {new Date(u.lastLoginAt).toLocaleDateString()} {new Date(u.lastLoginAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          Active {new Date(u.lastLoginAt).toLocaleDateString()}
                         </span>
                       ) : (
-                        <span className="text-[11px] text-white/30">Never logged in</span>
+                        <span className="text-[11px] text-white/35">Not signed in yet</span>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {/* Actions: Role selector + delete */}
+                {/* Actions: Role selector + remove membership */}
                 <div className="flex items-center gap-2 self-end sm:self-center flex-shrink-0">
-                  {isRootAdmin ? (
-                    <span className="text-xs text-amber-400/70 italic px-2 py-1">Permanent Admin</span>
+                  {isSelf ? (
+                    <span className="text-xs text-amber-400/75 px-2 py-1">
+                      Own role locked
+                    </span>
                   ) : (
                     <>
                       <select
                         value={u.role}
-                        onChange={(e) => updateUserRole(u.username, e.target.value as UserRole)}
-                        aria-label={`Change role for ${u.username}`}
-                        className="glass-input text-xs py-1.5 px-2.5 rounded-lg bg-black/40 border border-white/15 text-white cursor-pointer hover:border-violet-400 transition-colors"
+                        onChange={(e) => handleRoleChange(u.uid, e.target.value as UserRole)}
+                        aria-label={`Change role for ${u.displayName}`}
+                        className="glass-input text-xs py-1.5 px-2.5 !min-h-[34px] w-auto cursor-pointer"
                       >
-                        <option value="admin" className="bg-slate-900 text-white">Admin (Full)</option>
-                        <option value="staff" className="bg-slate-900 text-white">Staff (Add Events)</option>
-                        <option value="viewer" className="bg-slate-900 text-white">Viewer (Read-Only)</option>
+                        <option value="admin">Admin (Full)</option>
+                        <option value="staff">Staff (Add/Edit Events)</option>
+                        <option value="viewer">Viewer (Read-Only)</option>
                       </select>
 
                       <button
                         type="button"
-                        onClick={() => handleDelete(u.username)}
-                        title={`Delete ${u.username}`}
-                        aria-label={`Delete ${u.username}`}
+                        onClick={() => handleDelete(u.uid, u.displayName)}
+                        title={`Remove ${u.displayName}`}
+                        aria-label={`Remove ${u.displayName}`}
                         className="btn-3d btn-icon btn-danger cursor-pointer"
-                        style={{ minWidth: 32, minHeight: 32, padding: '6px' }}
+                        style={{ minWidth: 34, minHeight: 34, padding: '6px' }}
                       >
                         <Trash2 size={13} />
                       </button>
@@ -502,13 +623,36 @@ export function AdminPage() {
         </div>
       </GlassCard>
 
-      {/* Add New User Section */}
+      {/* Provision / Add Workspace Member Section */}
       <GlassCard className="p-5 border-white/15">
-        <div className="flex items-center gap-2 mb-4">
-          <div className="w-7 h-7 rounded-lg bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300">
-            <UserPlus size={15} />
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-violet-500/20 border border-violet-400/30 flex items-center justify-center text-violet-300">
+              <UserPlus size={15} />
+            </div>
+            <h2 className="font-display font-semibold text-white text-base">Add Staff Member</h2>
           </div>
-          <h2 className="font-display font-semibold text-white text-base">Register New Staff</h2>
+
+          <div className="flex rounded-lg bg-white/5 p-0.5 border border-white/10 text-xs">
+            <button
+              type="button"
+              onClick={() => { setProvisionMode('create'); setFormError(null); }}
+              className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                provisionMode === 'create' ? 'bg-violet-600 text-white' : 'text-white/60 hover:text-white'
+              }`}
+            >
+              Create Login
+            </button>
+            <button
+              type="button"
+              onClick={() => { setProvisionMode('uid'); setFormError(null); }}
+              className={`px-2.5 py-1 rounded-md cursor-pointer transition-colors ${
+                provisionMode === 'uid' ? 'bg-violet-600 text-white' : 'text-white/60 hover:text-white'
+              }`}
+            >
+              Add by UID
+            </button>
+          </div>
         </div>
 
         {formError && (
@@ -525,51 +669,76 @@ export function AdminPage() {
           </div>
         )}
 
-        <form onSubmit={handleCreateUser} autoComplete="off" className="space-y-4">
+        <form onSubmit={handleCreateOrGrantUser} autoComplete="off" className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Username */}
+            {/* Full Name */}
             <div>
-              <label htmlFor="admin-new-username" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
+              <label htmlFor="admin-new-name" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
                 <User size={13} />
-                User Name
+                Full Name
               </label>
               <input
-                id="admin-new-username"
+                id="admin-new-name"
                 type="text"
-                name="admin_user_input"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={newUsername}
-                onChange={(e) => setNewUsername(e.target.value)}
-                placeholder="user name"
+                value={newDisplayName}
+                onChange={(e) => setNewDisplayName(e.target.value)}
+                placeholder="Staff name"
                 required
                 className="glass-input text-sm"
               />
             </div>
 
-            {/* Password */}
+            {/* Email */}
             <div>
-              <label htmlFor="admin-new-password" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
-                <Lock size={13} />
-                Password
+              <label htmlFor="admin-new-email" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
+                <Mail size={13} />
+                Email Address
               </label>
               <input
-                id="admin-new-password"
-                type="password"
-                name="admin_pass_input"
-                autoComplete="new-password"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="password"
+                id="admin-new-email"
+                type="email"
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                placeholder="staff@company.com"
                 required
                 className="glass-input text-sm"
               />
             </div>
+
+            {provisionMode === 'create' ? (
+              <div>
+                <label htmlFor="admin-new-password" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
+                  <Lock size={13} />
+                  Temporary Password
+                </label>
+                <input
+                  id="admin-new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Min 6 characters"
+                  required
+                  className="glass-input text-sm"
+                />
+              </div>
+            ) : (
+              <div>
+                <label htmlFor="admin-new-uid" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
+                  <KeyRound size={13} />
+                  Firebase Auth UID
+                </label>
+                <input
+                  id="admin-new-uid"
+                  type="text"
+                  value={newUid}
+                  onChange={(e) => setNewUid(e.target.value)}
+                  placeholder="Paste user UID from Firebase Console"
+                  required
+                  className="glass-input text-sm font-mono"
+                />
+              </div>
+            )}
 
             {/* Phone Number */}
             <div>
@@ -580,24 +749,19 @@ export function AdminPage() {
               <input
                 id="admin-new-phone"
                 type="tel"
-                name="admin_phone_input"
-                autoComplete="off"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
                 value={newPhone}
                 onChange={(e) => setNewPhone(e.target.value)}
-                placeholder="phone number"
-                required
+                placeholder="Phone number"
+                required={provisionMode === 'create'}
                 className="glass-input text-sm"
               />
             </div>
 
             {/* Permission Role */}
-            <div>
+            <div className="sm:col-span-2">
               <label htmlFor="admin-new-role" className="text-xs font-semibold uppercase tracking-wider text-white/75 mb-1.5 flex items-center gap-1.5">
                 <Shield size={13} />
-                Role & Permission
+                Workspace Role
               </label>
               <select
                 id="admin-new-role"
@@ -605,9 +769,9 @@ export function AdminPage() {
                 onChange={(e) => setNewRole(e.target.value as UserRole)}
                 className="glass-input text-sm cursor-pointer"
               >
-                <option value="staff" className="bg-slate-900 text-white">Staff (Can add events)</option>
-                <option value="viewer" className="bg-slate-900 text-white">Viewer (Read-only)</option>
-                <option value="admin" className="bg-slate-900 text-white">Admin (Full access)</option>
+                <option value="staff">Staff (Can create and edit events)</option>
+                <option value="viewer">Viewer (Read-only)</option>
+                <option value="admin">Admin (Full access)</option>
               </select>
             </div>
           </div>
@@ -616,10 +780,17 @@ export function AdminPage() {
             <Button3D
               variant="primary"
               type="submit"
+              disabled={isProvisioning}
               className="w-full justify-center text-sm font-semibold py-2.5 gap-2"
             >
               <UserPlus size={16} />
-              <span>Register User</span>
+              <span>
+                {isProvisioning
+                  ? 'Saving...'
+                  : provisionMode === 'create'
+                  ? 'Create Firebase Account & Assign Role'
+                  : 'Grant Access to UID'}
+              </span>
             </Button3D>
           </div>
         </form>

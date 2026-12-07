@@ -8,7 +8,14 @@ Event scheduling, menu management, and cost tracking web application for MH Cate
 - **Upcoming Events**: Chronological view of scheduled events and total order values.
 - **Food Menu**: Organize menu items by category with drag-and-drop ordering, search, and bundle/unit pricing in INR.
 - **Analysis**: Revenue summaries, top menu items, category breakdown charts, and business highlights.
-- **Team Sync**: Optional Firebase Realtime Database synchronization and multi-tab updates, with Admin, Staff, and Viewer roles.
+- **Authenticated Team Sync**: Firebase Authentication + Realtime Database Security Rules supporting Admin, Staff, and Viewer roles per workspace (`main-schedule` by default).
+
+## Firebase Setup
+
+1. Copy `.env.example` to `.env` and fill in your public Firebase Web App configuration (`VITE_FIREBASE_*`).
+2. Enable **Email/Password** sign-in in Firebase Authentication Console.
+3. Review and deploy [`database.rules.json`](./database.rules.json) (`firebase deploy --only database`).
+4. Follow [`FIREBASE_SECURITY_SETUP.md`](./FIREBASE_SECURITY_SETUP.md) for creating the initial admin user and migrating away from legacy `/users` records.
 
 ## Development
 

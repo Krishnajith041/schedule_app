@@ -11,9 +11,18 @@ interface EventCardProps {
   onEdit:   (event: CateringEvent) => void;
   onDelete: (event: CateringEvent) => void;
   readOnly?: boolean;
+  canDelete?: boolean;
 }
 
-export function EventCard({ event, occurrenceDate, foodItems, onEdit, onDelete, readOnly = false }: EventCardProps) {
+export function EventCard({
+  event,
+  occurrenceDate,
+  foodItems,
+  onEdit,
+  onDelete,
+  readOnly = false,
+  canDelete = true,
+}: EventCardProps) {
   const foodMap = new Map(foodItems.map(fi => [fi.id, fi]));
 
   const total = event.items.reduce((sum, ei) => {
@@ -60,14 +69,16 @@ export function EventCard({ event, occurrenceDate, foodItems, onEdit, onDelete, 
                 <Pencil size={14} />
               </button>
             )}
-            <button
-              onClick={() => onDelete(event)}
-              className="btn-3d btn-icon btn-danger"
-              aria-label={`Delete ${event.title}`}
-              style={{ minWidth: 34, minHeight: 34, padding: '6px' }}
-            >
-              <Trash2 size={14} />
-            </button>
+            {canDelete && (
+              <button
+                onClick={() => onDelete(event)}
+                className="btn-3d btn-icon btn-danger"
+                aria-label={`Delete ${event.title}`}
+                style={{ minWidth: 34, minHeight: 34, padding: '6px' }}
+              >
+                <Trash2 size={14} />
+              </button>
+            )}
           </div>
         )}
       </div>

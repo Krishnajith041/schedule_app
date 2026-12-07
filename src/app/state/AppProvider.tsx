@@ -1,7 +1,9 @@
-import { useReducer, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useReducer, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import { AppContext } from './AppContext';
+import { useAuth } from './AuthContext';
 import { reducer } from './reducer';
 import { SEED_CATEGORIES, SEED_FOOD_ITEMS } from './seedData';
+import { isFirebaseConfigured } from '../lib/firebase';
 import {
   getInitialCloudConfig,
   saveCloudSyncConfig,
@@ -17,8 +19,8 @@ const PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 const defaultState: AppState = {
   categories: SEED_CATEGORIES,
-  foodItems:  SEED_FOOD_ITEMS,
-  events:     [],
+  foodItems: SEED_FOOD_ITEMS,
+  events: [],
 };
 
 function loadFromStorage(): AppState {
@@ -28,8 +30,8 @@ function loadFromStorage(): AppState {
     const parsed = JSON.parse(raw) as Partial<AppState>;
     return {
       categories: parsed.categories ?? defaultState.categories,
-      foodItems:  parsed.foodItems  ?? defaultState.foodItems,
-      events:     parsed.events     ?? defaultState.events,
+      foodItems: parsed.foodItems ?? defaultState.foodItems,
+      events: parsed.events ?? defaultState.events,
     };
   } catch {
     return defaultState;
@@ -49,6 +51,8 @@ function purgeOldEvents(state: AppState): AppState {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
+  const { user, isAuthenticated, refreshMembership } = useAuth();
+
   const [state, dispatch] = useReducer(reducer, undefined, () => {
     const loaded = loadFromStorage();
     return purgeOldEvents(loaded);
@@ -59,10 +63,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     stateRef.current = state;
   }, [state]);
 
-  // Cloud sync configuration & state
   const [cloudConfig, setCloudConfig] = useState<CloudSyncConfig>(() => getInitialCloudConfig());
+  const firebaseReady = isFirebaseConfigured();
+
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'synced' | 'error' | 'disabled'>(
-    cloudConfig.enabled && cloudConfig.firebaseUrl ? 'idle' : 'disabled'
+    firebaseReady && cloudConfig.enabled ? 'idle' : 'disabled'
   );
   const [lastSyncedAt, setLastSyncedAt] = useState<string | undefined>(cloudConfig.lastSyncedAt);
   const [notification, setNotification] = useState<{
@@ -89,17 +94,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(timer);
   }, []);
 
-  const updateCloudConfig = (newConfig: CloudSyncConfig) => {
-    setCloudConfig(newConfig);
-    saveCloudSyncConfig(newConfig);
-    setSyncStatus(newConfig.enabled && newConfig.firebaseUrl ? 'idle' : 'disabled');
-  };
+  const updateCloudConfig = useCallback(
+    (newConfig: CloudSyncConfig) => {
+      const prevWorkspace = cloudConfig.workspaceId;
+      setCloudConfig(newConfig);
+      saveCloudSyncConfig(newConfig);
+      setSyncStatus(isFirebaseConfigured() && newConfig.enabled ? 'idle' : 'disabled');
+      if (newConfig.workspaceId !== prevWorkspace) {
+        refreshMembership(newConfig.workspaceId);
+      }
+    },
+    [cloudConfig.workspaceId, refreshMembership]
+  );
 
   const dismissNotification = () => setNotification(null);
 
-  // Sync execution: pulls latest events from cloud and merges them
-  const syncNow = async () => {
-    if (!cloudConfig.enabled || !cloudConfig.firebaseUrl) return;
+  // Authenticated cloud sync: only executes when user has verified workspace membership
+  const syncNow = useCallback(async () => {
+    if (!isFirebaseConfigured() || !cloudConfig.enabled || !isAuthenticated || !user) {
+      return;
+    }
 
     setSyncStatus('syncing');
     try {
@@ -108,7 +122,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const currentLocal = stateRef.current.events;
         const currentMap = new Map(currentLocal.map(e => [e.id, e]));
 
-        // Check if anything is new, edited or deleted
         let hasChanges = remoteEvents.length !== currentLocal.length;
         let lastChangedEventTitle = '';
         let lastChangedStaff = '';
@@ -148,7 +161,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
           }
         }
 
-        // Also sync food menu (categories and foodItems)
         const remoteMenu = await fetchMenuFromCloud(cloudConfig);
         if (remoteMenu && remoteMenu.categories && remoteMenu.foodItems) {
           const currentCategories = stateRef.current.categories;
@@ -175,9 +187,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
               type: 'info',
             });
           }
-        } else if (remoteMenu === null && stateRef.current.categories.length > 0) {
-          // Cloud menu not initialized yet, push local menu as baseline
-          pushMenuToCloud(stateRef.current.categories, stateRef.current.foodItems, cloudConfig);
+        } else if (
+          remoteMenu === null &&
+          user.role === 'admin' &&
+          stateRef.current.categories.length > 0
+        ) {
+          // Only workspace admins can initialize menu data in RTDB
+          pushMenuToCloud(
+            stateRef.current.categories,
+            stateRef.current.foodItems,
+            cloudConfig,
+            user.username
+          );
         }
 
         const now = new Date().toISOString();
@@ -190,22 +211,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
       console.warn('Sync error:', err);
       setSyncStatus('error');
     }
-  };
+  }, [cloudConfig, isAuthenticated, user]);
 
-  // Background auto-sync polling loop
+  // Background auto-sync polling loop (authenticated workspace members only)
   useEffect(() => {
-    if (!cloudConfig.enabled || !cloudConfig.firebaseUrl) return;
+    if (!isFirebaseConfigured() || !cloudConfig.enabled || !isAuthenticated) {
+      setSyncStatus(isFirebaseConfigured() && cloudConfig.enabled ? 'idle' : 'disabled');
+      return;
+    }
 
-    // Initial sync
     syncNow();
 
-    // Auto-sync interval (default 5s)
     const interval = setInterval(() => {
       syncNow();
     }, cloudConfig.autoSyncIntervalMs || 5000);
 
     return () => clearInterval(interval);
-  }, [cloudConfig.enabled, cloudConfig.firebaseUrl, cloudConfig.workspaceId]);
+  }, [cloudConfig.enabled, cloudConfig.workspaceId, cloudConfig.autoSyncIntervalMs, isAuthenticated, syncNow]);
 
   // Multi-tab broadcast channel listener for 0ms cross-tab updates
   useEffect(() => {
@@ -228,7 +250,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     });
     return unsubscribe;
-  }, [cloudConfig.enabled, cloudConfig.firebaseUrl]);
+  }, [syncNow]);
 
   return (
     <AppContext.Provider
