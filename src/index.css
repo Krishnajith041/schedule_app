@@ -176,6 +176,16 @@ h1, h2, h3, h4, h5, h6, .font-display {
     border-color: #8b5cf6;
     background: rgba(255, 255, 255, 0.09);
   }
+  .glass-input:-webkit-autofill,
+  .glass-input:-webkit-autofill:hover,
+  .glass-input:-webkit-autofill:focus,
+  .glass-input:-webkit-autofill:active {
+    -webkit-box-shadow: 0 0 0 1000px #1b1c32 inset;
+    -webkit-text-fill-color: #f1f5f9;
+    caret-color: #f1f5f9;
+    border-color: rgba(255, 255, 255, 0.2);
+    transition: background-color 9999s ease-in-out 0s;
+  }
   .glass-input option { background: #17182d; color: #f1f5f9; }
 }
 
