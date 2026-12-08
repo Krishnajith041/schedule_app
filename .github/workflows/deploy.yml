@@ -32,12 +32,12 @@ jobs:
 
       - name: Build
         env:
-          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
-          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
-          VITE_FIREBASE_DATABASE_URL: ${{ vars.VITE_FIREBASE_DATABASE_URL }}
-          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
-          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
-          VITE_FIREBASE_WORKSPACE_ID: ${{ vars.VITE_FIREBASE_WORKSPACE_ID }}
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY || 'AIzaSyDdzbCmr9sJ4eQKgaZn_P_IwBRJ_I7lziA' }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN || 'schedule-app-f4baa.firebaseapp.com' }}
+          VITE_FIREBASE_DATABASE_URL: ${{ vars.VITE_FIREBASE_DATABASE_URL || 'https://schedule-app-f4baa-default-rtdb.firebaseio.com' }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID || 'schedule-app-f4baa' }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID || '1:324715517555:web:b240efb52ca8a3568b3c06' }}
+          VITE_FIREBASE_WORKSPACE_ID: ${{ vars.VITE_FIREBASE_WORKSPACE_ID || 'main-schedule' }}
         run: npm run build
 
       - name: Upload artifact
