@@ -388,7 +388,7 @@ export function LoginPage() {
                   Full Name
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-white/40">
+                  <div className="absolute inset-y-0 left-0 pl-3 z-10 flex items-center pointer-events-none text-white/50">
                     <User size={18} />
                   </div>
                   <input
@@ -435,7 +435,7 @@ export function LoginPage() {
                 )}
               </div>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-white/40">
+                <div className="absolute inset-y-0 left-0 pl-3 z-10 flex items-center pointer-events-none text-white/50">
                   <Mail size={18} />
                 </div>
                 <input
@@ -472,7 +472,7 @@ export function LoginPage() {
                 Password
               </label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-white/40">
+                <div className="absolute inset-y-0 left-0 pl-3 z-10 flex items-center pointer-events-none text-white/50">
                   <Lock size={18} />
                 </div>
                 <input
@@ -493,7 +493,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-white/40 hover:text-white transition-colors cursor-pointer"
+                  className="absolute inset-y-0 right-0 pr-3 z-10 flex items-center text-white/50 hover:text-white transition-colors cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   tabIndex={-1}
                 >
@@ -517,7 +517,7 @@ export function LoginPage() {
                   Phone Number
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-white/40">
+                  <div className="absolute inset-y-0 left-0 pl-3 z-10 flex items-center pointer-events-none text-white/50">
                     <Phone size={18} />
                   </div>
                   <input
